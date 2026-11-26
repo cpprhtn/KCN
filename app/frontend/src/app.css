@@ -191,6 +191,7 @@ input[type=text]{flex:1 1 100%}
 .pt-body p{color:var(--muted);font-size:14px}
 .pt-ids{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px}
 .pt-ids .cve{font-size:12.5px}
+.pt-src{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .ai-actions h3{font-size:14px;margin-bottom:6px}
 .ai-actions ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
 .ai-actions li{display:flex;gap:8px;font-size:14px}

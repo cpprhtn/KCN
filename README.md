@@ -13,6 +13,7 @@
 | 바닐라 JS 한 파일 | **React(Vite)** 화면, Docker 빌드 때 함께 빌드 |
 | — | **KNVD RSS**(보안공지·공개 취약점)를 30분마다 읽어 DB에 계속 쌓음 |
 | AI 요약 하루 1번, 최신 것만 | **하루 3번(7·12·19시)**, 모든 요약을 기록으로 보관 |
+| — | **해외 정보원 15곳**(CISA·CERT-EU·JVN, MSRC·Cisco·Fortinet·Palo Alto, ZDI·Exploit-DB·watchTowr, 보안 뉴스 4곳)을 1시간마다 수집해 AI 요약에 함께 분석 |
 
 ## 구성
 
@@ -25,9 +26,9 @@
                      │  db (PostgreSQL 16)  │
                      └──────────────────────┘
                                      ▲ 상태·스냅샷·번역 쓰기
-┌──────────────────┐  /translate  ┌────────┐   CISA KEV, cvelistV5,
-│ libretranslate   │ ◀─────────── │ worker │ ─ GitHub Advisory, OpenSSF,
-│ (en,ko 모델)      │              └────────┘   KISA 보호나라
+┌──────────────────┐  /translate  ┌────────┐   CISA KEV, cvelistV5, GitHub Advisory, OpenSSF,
+│ libretranslate   │ ◀─────────── │ worker │ ─ KISA 보호나라, KNVD RSS,
+│ (en,ko 모델)      │              └────────┘   해외 정부·CERT·PSIRT·익스플로잇·뉴스 RSS, EPSS
 └──────────────────┘
 ```
 
@@ -86,6 +87,27 @@ docker compose exec worker python -m radar rss      # 지금 바로 한 번 읽�
 curl -s "http://localhost:8080/api/rss?feed=knvd-vuln&q=지니언스" | jq '.items[].title'
 ```
 
+## 해외 소식 (정부·CERT, 제조사 PSIRT, 익스플로잇, 보안 뉴스)
+
+worker가 아래 피드를 `INTEL_INTERVAL_MIN`(기본 60분)마다 읽어 KNVD와 같은 `rss_items` 테이블에 쌓습니다(지우지 않음). 화면의 **해외 소식** 탭에서 종류·피드별로 보고, "CVE 있는 글만"으로 좁힐 수 있습니다.
+
+| 종류 | 피드 |
+|---|---|
+| 정부·CERT (`gov`) | CISA 사이버보안 권고, CISA ICS 권고, CERT-EU, JVN(일본, 영문) |
+| 제조사 PSIRT (`vendor`) | Microsoft MSRC, Cisco, Fortinet, Palo Alto Networks |
+| 익스플로잇·연구 (`exploit`) | Zero Day Initiative, Exploit-DB, watchTowr Labs |
+| 보안 뉴스 (`news`) | The Hacker News, BleepingComputer, SecurityWeek, SANS ISC |
+
+- 목록을 바꾸려면 `.env`의 `INTEL_FEEDS`에 `이름|표시 이름|URL|종류`를 `;`로 이어 씁니다. 비우면 위 기본 목록, `INTEL_ENABLED=false`면 끕니다. RSS 2.0·Atom·RSS 1.0(RDF) 모두 읽습니다.
+- MSRC처럼 수천 건을 한 번에 내놓는 피드는 최근 `INTEL_MAX_AGE_DAYS`(60일) 안의 최신 `INTEL_MAX_PER_FETCH`(60건)만 저장하고, 기사 본문은 `INTEL_BODY_MAX`(3000자)까지만 보관합니다. 화면에는 최근 `INTEL_SNAPSHOT_DAYS`(30일)가 바로 보이고 그 전은 DB에서 불러옵니다.
+- 영어 글은 제목·본문 앞부분을 LibreTranslate 대기열에 넣습니다. KEV·최신 Critical 번역이 먼저 되도록 우선순위를 한 단계 낮췄습니다.
+- 본문에 "CVSS score 9.8"처럼 점수가 적혀 있으면(ZDI, Fortinet 등) 점수 칸에 보여 줍니다.
+
+```bash
+docker compose exec worker python -m radar rss        # KNVD + 해외 피드를 지금 바로 한 번 읽기(간격 무시)
+curl -s "http://localhost:8080/api/rss?group=intel&q=CVE-2026-123007" | jq '.items[] | {feed, title}'
+```
+
 ## 오늘의 AI 요약 (ChatGPT)
 
 `.env`에 `OPENAI_API_KEY`를 넣으면 매일 **오전 7시, 낮 12시, 저녁 7시**(`SUMMARY_CRON`)에 요약을 쓰고, "오늘" 화면에 최신 요약 카드가 생깁니다. 요약 시각에 데이터가 `SUMMARY_FRESH_HOURS`(기본 3시간)보다 오래됐으면 먼저 증분 수집을 돌립니다.
@@ -139,7 +161,12 @@ curl -s -X POST https://<서비스 주소>/api/summarize \
 
 - 요약은 요청을 받은 web 컨테이너가 바로 쓰고(수십 초~1분 걸릴 수 있음), 그 시점에 DB에 있는 데이터를 씁니다. 수집을 먼저 돌리지는 않습니다.
 - 공개키는 이 엔드포인트의 **호출 권한** 역할을 합니다. 아는 사람은 누구나 요약(=OpenAI 과금)을 일으킬 수 있으니 공개 저장소·프런트엔드 코드에 넣지 마세요. 새 키 쌍을 만들어 `.env`만 바꾸면 이전 공개키는 바로 무효가 됩니다.
-- 모델에는 최근 2일치 수집 결과(새 KEV, 악용 새로 확인, 원격·무인증 + PoC Critical, 주요 벤더 업데이트, KISA 권고)만 보냅니다. 모델이 입력에 없던 CVE 번호를 쓰면 화면에 나오기 전에 지웁니다.
+- 모델에는 최근 2일치 수집 결과만 보냅니다: 새 KEV, 악용 새로 확인, 원격·무인증 + PoC Critical, 주요 벤더 업데이트, KISA·KNVD, 그리고 **해외 소식**.
+  - 해외 글은 KEV CVE 포함·"실제 악용/제로데이" 언급·익스플로잇 공개·CVSS·여러 출처 언급으로 점수를 매겨 상위 `INTEL_DIGEST_MAX`(30건)만 넣습니다. 한 피드가 자리를 다 차지하지 않도록 피드당 6건까지입니다. MSRC "정보성 변경" 같은 잡음과 취약점과 무관한 뉴스는 뺍니다.
+  - **여러 출처가 함께 다룬 CVE**(예: Cisco·Palo Alto·CERT-EU가 같은 nginx CVE를 다룸)를 따로 묶어 알려 줍니다.
+  - 입력에 나온 CVE의 **EPSS**(30일 내 악용 확률, FIRST)를 조회해 높은 순으로 넣습니다. 조회가 실패하면 EPSS 없이 진행합니다.
+  - 모델은 같은 이슈를 하나로 묶고, 각 항목에 근거 출처(`sources`)를 붙입니다. 화면의 요약 카드에 출처가 배지로 보입니다. 뉴스·블로그에만 나온 "악용" 주장은 KEV·정부·제조사 확인 전까지 "지금"이 아니라 "이번 주"로 둡니다.
+- 모델이 입력에 없던 CVE 번호나 출처 이름을 쓰면 화면에 나오기 전에 지웁니다.
 - 실패하면 이전 요약이 그대로 남고, 카드에 작성 날짜가 함께 보입니다. 실패 사유는 `radar status` 또는 `/api/status`에서 확인합니다.
 - 키가 없으면 요약 카드만 안 보이고 나머지 기능은 그대로입니다.
 
@@ -190,6 +217,10 @@ docker compose exec worker python -m radar ko-reset --seed
 | `TRANSLATE_PACKAGES` | `true` | GitHub 패키지 권고 요약 번역 |
 | `RSS_FEEDS` | KNVD 보안공지·공개 취약점 | `이름\|표시 이름\|URL` 을 `;`로 구분 |
 | `RSS_INTERVAL_MIN` | `30` | RSS 읽는 간격(분) |
+| `INTEL_FEEDS` | 해외 15곳 | `이름\|표시 이름\|URL\|종류` 를 `;`로 구분. 비우면 기본 목록 |
+| `INTEL_ENABLED` / `INTEL_INTERVAL_MIN` | `true` / `60` | 해외 소식 수집 켜기 / 간격(분) |
+| `INTEL_DIGEST_MAX` | `30` | AI 요약에 넣는 해외 글 수 |
+| `EPSS_URL` | FIRST API | 비우면 EPSS 조회 끔 |
 | `SUMMARY_CRON` | `0 7,12,19 * * *` | AI 요약 시각, `TZ` 기준 |
 | `OPENAI_MODEL` / `OPENAI_REASONING_EFFORT` | `gpt-5-mini` / `low` | 요약 모델과 추론 양 |
 | `SUMMARY_PRIVATE_KEY` | 빈 값 | `POST /api/summarize` 인증용 Ed25519 개인키 |
@@ -217,7 +248,7 @@ radar.example.com {
 | `translations` | 한국어 문장. `engine` = libretranslate / manual / seed, `status` = pending / done / failed |
 | `runs` | 수집 실행 기록 (최근 500건) |
 | `kv_state` | RSS 피드별 마지막 수집 상태 |
-| `rss_items` | KNVD 등 RSS 글 전체 (지우지 않음) |
+| `rss_items` | KNVD·해외 소식 RSS 글 전체 (지우지 않음) |
 | `summary_history` | ChatGPT 요약 전체 (지우지 않음) |
 | `cve_history` / `kisa_history` | 지금까지 수집한 CVE·KISA 공지 전체 (`cve_store`·`kisa_notices`는 90일만 유지) |
 
@@ -226,6 +257,7 @@ radar.example.com {
 ## 나가는 네트워크
 
 worker가 접속하는 곳: `raw.githubusercontent.com`, `github.com`(cvelistV5 릴리스 zip, advisory-database·malicious-packages git), `www.boho.or.kr`, `knvd.krcert.or.kr`(RSS), OpenAI API(`api.openai.com`, web 컨테이너도 `POST /api/summarize` 때 접속).
+해외 소식 RSS: `www.cisa.gov`, `cert.europa.eu`, `jvn.jp`, `api.msrc.microsoft.com`, `sec.cloudapps.cisco.com`, `filestore.fortinet.com`, `security.paloaltonetworks.com`, `www.zerodayinitiative.com`, `www.exploit-db.com`, `labs.watchtowr.com`, `feeds.feedburner.com`, `www.bleepingcomputer.com`, `www.securityweek.com`, `isc.sans.edu`. EPSS: `api.first.org`(AI 요약 때, worker·web).
 LibreTranslate는 첫 기동 때 모델 저장소(argos-net.com 등)에서 모델을 받습니다.
 브라우저는 Google Fonts를 불러옵니다(막혀 있으면 시스템 글꼴로 표시).
 

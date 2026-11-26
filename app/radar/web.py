@@ -120,7 +120,8 @@ def status():
 
 
 @app.get("/api/rss")
-def rss_history(feed: str | None = None, before: str | None = None, q: str | None = None, limit: int = 50):
+def rss_history(feed: str | None = None, before: str | None = None, q: str | None = None, limit: int = 50,
+                group: str | None = None):
     """Archive of every RSS entry ever seen, newest first. before = ISO timestamp (the 'at' of the last row you have)."""
     limit = max(1, min(limit, 200))
     q = (q or "").strip()[:100] or None
@@ -132,7 +133,8 @@ def rss_history(feed: str | None = None, before: str | None = None, q: str | Non
             return JSONResponse({"error": "before는 ISO 시각이어야 합니다"}, status_code=400)
     with pool.connection() as c:
         with c.cursor() as cur:
-            items = rss.history(cur, feed=feed, before=b, q=q, limit=limit + 1)
+            items = rss.history(cur, feed=feed, before=b, q=q, limit=limit + 1,
+                                group=group if group in ("knvd", "intel") else None)
     return {"items": items[:limit], "more": len(items) > limit}
 
 

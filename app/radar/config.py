@@ -72,6 +72,38 @@ RSS_SNAPSHOT_DAYS = max(7, _int("RSS_SNAPSHOT_DAYS", 180))      # what the page 
 RSS_SNAPSHOT_MAX = max(50, _int("RSS_SNAPSHOT_MAX", 600))       # per feed
 RSS_BODY_MAX = max(1000, _int("RSS_BODY_MAX", 20000))
 
+# Global vulnerability intel feeds (해외 취약점 소식 탭): "name|표시 이름|url|kind" separated by ';'.
+# kind = gov (정부·CERT) | vendor (제조사 PSIRT) | exploit (익스플로잇·취약점 연구) | news (보안 뉴스)
+# Same storage as RSS_FEEDS (rss_items), shown in their own tab and fed into the AI briefing.
+INTEL_FEEDS = os.environ.get("INTEL_FEEDS", "").strip() or (     # empty = the default list (INTEL_ENABLED=false to turn off)
+    "cisa|CISA 권고|https://www.cisa.gov/cybersecurity-advisories/all.xml|gov;"
+    "cisa-ics|CISA ICS 권고|https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml|gov;"
+    "cert-eu|CERT-EU|https://cert.europa.eu/publications/security-advisories-rss|gov;"
+    "jvn|JVN (일본)|https://jvn.jp/en/rss/jvn.rdf|gov;"
+    "msrc|Microsoft MSRC|https://api.msrc.microsoft.com/update-guide/rss|vendor;"
+    "cisco|Cisco PSIRT|https://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml|vendor;"
+    "fortinet|Fortinet PSIRT|https://filestore.fortinet.com/fortiguard/rss/ir.xml|vendor;"
+    "paloalto|Palo Alto Networks|https://security.paloaltonetworks.com/rss.xml|vendor;"
+    "zdi|Zero Day Initiative|https://www.zerodayinitiative.com/rss/published/|exploit;"
+    "exploitdb|Exploit-DB|https://www.exploit-db.com/rss.xml|exploit;"
+    "watchtowr|watchTowr Labs|https://labs.watchtowr.com/rss/|exploit;"
+    "thn|The Hacker News|https://feeds.feedburner.com/TheHackersNews|news;"
+    "bleeping|BleepingComputer|https://www.bleepingcomputer.com/feed/|news;"
+    "securityweek|SecurityWeek|https://www.securityweek.com/feed/|news;"
+    "sans-isc|SANS ISC|https://isc.sans.edu/rssfeed_full.xml|news"
+)
+INTEL_ENABLED = _bool("INTEL_ENABLED", True)
+INTEL_INTERVAL_MIN = max(15, _int("INTEL_INTERVAL_MIN", 60))     # polled on the RSS loop, at most this often
+INTEL_MAX_PER_FETCH = max(10, _int("INTEL_MAX_PER_FETCH", 60))   # newest N per fetch (MSRC lists thousands)
+INTEL_MAX_AGE_DAYS = max(3, _int("INTEL_MAX_AGE_DAYS", 60))      # entries older than this are not stored
+INTEL_BODY_MAX = max(500, _int("INTEL_BODY_MAX", 3000))          # news/blog feeds carry whole articles
+INTEL_SNAPSHOT_DAYS = max(3, _int("INTEL_SNAPSHOT_DAYS", 30))
+INTEL_SNAPSHOT_MAX = max(20, _int("INTEL_SNAPSHOT_MAX", 150))    # per feed
+INTEL_DIGEST_MAX = max(5, _int("INTEL_DIGEST_MAX", 30))          # entries sent to the AI briefing
+
+# FIRST EPSS (30-day exploitation probability) for the CVEs in the AI briefing input. Empty = off.
+EPSS_URL = os.environ.get("EPSS_URL", "https://api.first.org/data/v1/epss").strip()
+
 # web
 WEB_HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 WEB_PORT = _int("WEB_PORT", 8080)

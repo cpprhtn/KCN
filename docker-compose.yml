@@ -10,6 +10,11 @@ x-app-env: &app-env
   OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT-low}
   OPENAI_TEMPERATURE: ${OPENAI_TEMPERATURE:-}
   SUMMARY_MAX_TOKENS: ${SUMMARY_MAX_TOKENS:-8000}
+  EPSS_URL: ${EPSS_URL-https://api.first.org/data/v1/epss}   # AI 요약 입력 CVE의 EPSS 조회 (비우면 끔)
+  # 피드 목록: worker는 수집에, web은 /api/rss 탭 구분에 씁니다
+  RSS_FEEDS: ${RSS_FEEDS:-knvd-notice|KNVD 보안공지|https://knvd.krcert.or.kr/rss/security/notice;knvd-vuln|KNVD 공개 취약점|https://knvd.krcert.or.kr/rss/security/info}
+  INTEL_ENABLED: ${INTEL_ENABLED:-true}
+  INTEL_FEEDS: ${INTEL_FEEDS:-}                 # 비우면 기본 목록(CISA, CERT-EU, JVN, MSRC, Cisco, Fortinet, Palo Alto, ZDI, Exploit-DB, watchTowr, 뉴스 4곳)
 
 services:
   db:
@@ -90,7 +95,7 @@ services:
       SUMMARY_FRESH_HOURS: ${SUMMARY_FRESH_HOURS:-3}
       RSS_ENABLED: ${RSS_ENABLED:-true}
       RSS_INTERVAL_MIN: ${RSS_INTERVAL_MIN:-30}
-      RSS_FEEDS: ${RSS_FEEDS:-knvd-notice|KNVD 보안공지|https://knvd.krcert.or.kr/rss/security/notice;knvd-vuln|KNVD 공개 취약점|https://knvd.krcert.or.kr/rss/security/info}
+      INTEL_INTERVAL_MIN: ${INTEL_INTERVAL_MIN:-60}
     volumes:
       - ./seed:/seed:ro
     depends_on:

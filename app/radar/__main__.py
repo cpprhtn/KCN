@@ -7,7 +7,7 @@
   python -m radar seed DIR [--force] [--no-ko]
   python -m radar ko-set KEY "한국어 문장"     hand-written Korean (never overwritten by MT)
   python -m radar ko-reset KEY | --seed    give KEY (or every seed row) back to LibreTranslate
-  python -m radar rss                      poll the RSS feeds (RSS_FEEDS) once
+  python -m radar rss                      poll the RSS feeds (RSS_FEEDS + INTEL_FEEDS) once
   python -m radar summarize [--dry-run]    write a ChatGPT briefing now
   python -m radar keygen                   new Ed25519 pair for SUMMARY_PRIVATE_KEY / POST /api/summarize
   python -m radar status
@@ -46,7 +46,7 @@ def main(argv=None):
     p = sub.add_parser("summarize", help="ChatGPT로 오늘의 요약 생성")
     p.add_argument("--force", action="store_true")
     p.add_argument("--dry-run", action="store_true", help="모델에 보낼 입력만 출력")
-    sub.add_parser("rss", help="RSS 피드(RSS_FEEDS)를 지금 한 번 읽기")
+    sub.add_parser("rss", help="RSS 피드(RSS_FEEDS·INTEL_FEEDS)를 지금 한 번 읽기")
     sub.add_parser("status")
     sub.add_parser("keygen", help="SUMMARY_PRIVATE_KEY용 Ed25519 키 쌍 만들기")
     a = ap.parse_args(argv)
@@ -107,13 +107,13 @@ def main(argv=None):
         from . import summary
         if a.dry_run:
             with db.connect() as c:
-                prompt, allowed, counts = summary.build_digest(c.cursor())
+                prompt, allowed, counts, _ = summary.build_digest(c.cursor())
             print(prompt or "(입력할 항목 없음)"); print(counts)
         else:
             print(json.dumps(summary.run(force=a.force), ensure_ascii=False))
     elif a.cmd == "rss":
         from . import rss
-        print(json.dumps(rss.run(), ensure_ascii=False))
+        print(json.dumps(rss.run(force=True), ensure_ascii=False))
     elif a.cmd == "status":
         with db.connect() as c:
             for r in c.execute("SELECT id, kind, status, started_at, finished_at, left(coalesce(error,''), 200) FROM runs ORDER BY id DESC LIMIT 10"):

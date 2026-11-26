@@ -5,7 +5,7 @@ import { copyText, daysAgo, dayLabel, enName, groupText, hasSig, isRce, kisaRela
 import { Icon } from "../components/Icon.jsx";
 import { Badge, CveLink, ExtLink, GroupAction, ItemAction, useFlash } from "../components/common.jsx";
 import { slotLabel, SummaryBody } from "./AiHistory.jsx";
-import { rssText } from "./Knvd.jsx";
+import { groupOf, rssText } from "./Knvd.jsx";
 
 export default function Brief() {
   return (
@@ -122,7 +122,7 @@ function AiCard() {
         <span className="ai-meta">{(stale ? sm.date + " 요약 · " : "") + at.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) + " 작성"}</span>
       </div>
       <SummaryBody sm={sm} />
-      <p className="ai-note">수집한 데이터만 보고 ChatGPT가 쓴 요약입니다(매일 7시·12시·19시). 조치 전에 원문과 벤더 공지를 확인하세요. <a href="#ai">지난 요약 보기 →</a></p>
+      <p className="ai-note">KEV·CVE·KISA·KNVD와 해외 정부·제조사·익스플로잇·보안 뉴스, EPSS까지 수집한 데이터만 보고 ChatGPT가 분석한 요약입니다(매일 7시·12시·19시). 조치 전에 원문과 벤더 공지를 확인하세요. <a href="#ai">지난 요약 보기 →</a></p>
     </div>
   );
 }
@@ -182,12 +182,22 @@ function TimelineDay({ i }) {
     const rel = kisaRelated(data, k);
     rows.push(<li key={"kisa" + k.ntt}><span className="tag2 kisa">KISA</span><ExtLink href={k.url}>{k.title}</ExtLink>{rel.kev.length > 0 && <Badge cls="kev">같은 벤더 KEV {rel.kev.length}건</Badge>}</li>);
   });
-  data.rss.items.filter((r) => r.date === d).slice(0, 6).forEach((r) => {
+  const knvdDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "knvd");
+  knvdDay.slice(0, 6).forEach((r) => {
     const tx = rssText(data, r);
     rows.push(<li key={"rss" + r.feed + r.id}><span className={"tag2 " + (r.cvss >= 9 ? "hot" : "kisa")}>KNVD</span><ExtLink href={r.link}>{tx.title}</ExtLink>{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
   });
-  const rssMore = data.rss.items.filter((r) => r.date === d).length - 6;
-  if (rssMore > 0) rows.push(<li key="rssmore"><span className="tag2">KNVD</span><a className="muted" href="#knvd">그 외 {rssMore}건</a></li>);
+  if (knvdDay.length > 6) rows.push(<li key="rssmore"><span className="tag2">KNVD</span><a className="muted" href="#knvd">그 외 {knvdDay.length - 6}건</a></li>);
+  // global intel: only entries that touch a KEV CVE or score 9+, the rest stay in the 해외 소식 tab
+  const kevSet = new Set(data.kev.map((k) => k.id));
+  const intelDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "intel");
+  const intelKey = intelDay.filter((r) => r.cves.some((c) => kevSet.has(c)) || r.cvss >= 9).slice(0, 4);
+  intelKey.forEach((r) => {
+    const tx = rssText(data, r);
+    const hit = r.cves.filter((c) => kevSet.has(c)).length;
+    rows.push(<li key={"intel" + r.feed + r.id}><span className={"tag2 " + (hit ? "kev" : "hot")}>해외</span><ExtLink href={r.link}>{tx.title}</ExtLink>{hit > 0 && <Badge cls="rw">KEV {hit}건</Badge>}{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
+  });
+  if (intelDay.length > intelKey.length) rows.push(<li key="intelmore"><span className="tag2">해외</span><a className="muted" href="#intel">해외 소식 {intelKey.length ? "그 외 " : ""}{intelDay.length - intelKey.length}건</a></li>);
   const ud = data.updates.filter((g) => g.date === d);
   const keyU = ud.filter((g) => g.kev.length || (g.maxScore >= 9 && g.nRemote) || koOf(data, g.gid))
     .sort((a, b) => (b.kev.length - a.kev.length) || (b.maxScore - a.maxScore)).slice(0, 4);

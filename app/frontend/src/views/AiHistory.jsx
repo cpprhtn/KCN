@@ -25,6 +25,7 @@ export function SummaryBody({ sm }) {
                 <strong>{pt.title}</strong>
                 <p>{pt.text}</p>
                 {pt.ids && pt.ids.length > 0 && <div className="pt-ids">{pt.ids.map((id) => <CveLink key={id} id={id} />)}</div>}
+                {pt.sources && pt.sources.length > 0 && <div className="pt-src">{pt.sources.map((x) => <span key={x} className="tag2">{x}</span>)}</div>}
               </div>
             </li>
           );

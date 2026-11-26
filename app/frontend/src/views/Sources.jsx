@@ -4,12 +4,12 @@ export const SOURCES = [
     { h:"원천 · 가장 먼저 나오는 곳", d:"취약점은 벤더 공지와 CVE 레코드에 먼저 뜹니다. 쓰는 제품은 벤더 페이지를 직접 봅니다.", items:[
       ["CVE List V5 (GitHub)","https://github.com/CVEProject/cvelistV5","CVE 공식 데이터. 약 7분마다 갱신, deltaLog.json으로 신규만 받기 좋음","문서"],
       ["CVE.org","https://www.cve.org/","CVE 번호 검색과 레코드 원문","문서"],
-      ["Microsoft 보안 업데이트 가이드","https://msrc.microsoft.com/update-guide","매월 둘째 화요일(한국 수요일 새벽) 정기 패치",""],
+      ["Microsoft 보안 업데이트 가이드","https://msrc.microsoft.com/update-guide","매월 둘째 화요일(한국 수요일 새벽) 정기 패치. RSS를 해외 소식 탭에 반영","반영됨"],
       ["Apple 보안 릴리스","https://support.apple.com/ko-kr/100100","iOS·macOS·Safari 패치 내역",""],
       ["Chrome Releases","https://chromereleases.googleblog.com/","Chrome 제로데이 패치가 가장 먼저 공지되는 곳",""],
       ["Android 보안 게시판","https://source.android.com/docs/security/bulletin","매월 첫째 주 공개",""],
       ["Samsung 모바일 보안","https://security.samsungmobile.com/securityUpdate.smsb","갤럭시 월간 보안 업데이트",""],
-      ["Fortinet PSIRT","https://www.fortiguard.com/psirt","경계 장비 KEV 최다 벤더 중 하나",""],
+      ["Fortinet PSIRT","https://www.fortiguard.com/psirt","경계 장비 KEV 최다 벤더 중 하나. RSS를 해외 소식 탭에 반영","반영됨"],
       ["Ivanti 보안 권고","https://www.ivanti.com/blog/topics/security-advisory","VPN·EPMM 등 반복 악용 제품",""]
     ]},
     { h:"악용 여부 · 지금 공격받는 것", d:"점수보다 중요한 신호. 여기 있으면 우선순위가 바로 올라갑니다.", items:[
@@ -19,8 +19,17 @@ export const SOURCES = [
       ["EUVD (ENISA)","https://euvd.enisa.europa.eu/","EU 취약점 DB. 악용·크리티컬 목록을 따로 보여줌","추가"],
       ["Shadowserver 대시보드","https://dashboard.shadowserver.org/","인터넷에 노출된 취약 장비 수와 스캔 추이","추가"]
     ]},
+    { h:"해외 정부·제조사·익스플로잇 · 자동 수집", d:"해외 소식 탭에 1시간마다 쌓고, 하루 3번 AI 요약이 KEV·CVE·국내 자료와 맞춰 분석합니다.", items:[
+      ["CISA 사이버보안 권고","https://www.cisa.gov/news-events/cybersecurity-advisories","KEV 추가 공지, 합동 권고, 침해 분석","반영됨"],
+      ["CISA ICS 권고","https://www.cisa.gov/news-events/ics-advisories","산업제어시스템(OT) 취약점 권고","반영됨"],
+      ["CERT-EU 보안 권고","https://cert.europa.eu/publications/security-advisories/","EU 기관 대상 중대 취약점 권고","반영됨"],
+      ["Cisco PSIRT","https://sec.cloudapps.cisco.com/security/center/publicationListing.x","Cisco 제품 보안 권고","반영됨"],
+      ["Palo Alto Networks 보안 권고","https://security.paloaltonetworks.com/","PAN-OS·GlobalProtect 등 경계 장비 권고","반영됨"],
+      ["Zero Day Initiative","https://www.zerodayinitiative.com/advisories/published/","공개된 제로데이 권고(CVSS 포함), Pwn2Own 결과","반영됨"],
+      ["Exploit-DB","https://www.exploit-db.com/","공개 익스플로잇 코드. 여기 올라오면 공격이 쉬워짐","반영됨"]
+    ]},
     { h:"우선순위 · 점수 보조 지표", d:"CVSS는 얼마나 심각할 수 있는지, EPSS·SSVC는 실제로 터질 가능성을 봅니다.", items:[
-      ["FIRST EPSS","https://www.first.org/epss/","향후 30일 내 악용 확률을 매일 계산. 무료 API","추가"],
+      ["FIRST EPSS","https://www.first.org/epss/","향후 30일 내 악용 확률을 매일 계산. AI 요약 때 입력 CVE의 EPSS를 조회해 함께 넘김","반영됨"],
       ["CISA Vulnrichment","https://github.com/cisagov/vulnrichment","CVE에 붙는 SSVC(악용 상태·자동화 가능·기술 영향)와 보강 CVSS","추가"],
       ["CISA SSVC 가이드","https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc","SSVC 결정 트리로 Track·Attend·Act 판단","추가"],
       ["FIRST CVSS","https://www.first.org/cvss/","0.0~10.0 심각도 기준. 9.0 이상이 Critical","문서"],
@@ -34,7 +43,7 @@ export const SOURCES = [
     ]},
     { h:"일본어 · 참고", d:"원문 기사에서 소개한 정보원.", items:[
       ["JPCERT/CC","https://www.jpcert.or.jp/","중대 취약점 주의 환기, RSS 지원","문서"],
-      ["JVN","https://jvn.jp/","일본 취약점 DB. 일본 제품 정보가 빠름","추가"]
+      ["JVN","https://jvn.jp/","일본 취약점 DB. 일본 제품 정보가 빠름. 영문 RSS를 해외 소식 탭에 반영","반영됨"]
     ]},
     { h:"오픈소스 · 개발자", d:"라이브러리 취약점은 패키지 생태계 기준으로 봐야 정확합니다.", items:[
       ["GitHub Advisory Database","https://github.com/advisories?query=severity%3Acritical","npm·PyPI·Go·Maven 등 패키지 보안 권고. Dependabot 알림의 원천. 패키지 탭에 High·Critical 반영","반영됨"],
@@ -42,9 +51,11 @@ export const SOURCES = [
       ["OSV","https://osv.dev/","패키지 단위 취약점 통합 DB. 내 프로젝트 검사는 osv-scanner로","문서"]
     ]},
     { h:"속보 · 커뮤니티", d:"공식 공지 전에 소식이 먼저 도는 경우가 있습니다. 반드시 원천으로 다시 확인하세요.", items:[
-      ["BleepingComputer","https://www.bleepingcomputer.com/","제로데이·랜섬웨어 속보",""],
-      ["The Hacker News","https://thehackernews.com/","주요 취약점 요약 기사",""],
-      ["watchTowr Labs","https://labs.watchtowr.com/","경계 장비 취약점 분석·PoC가 빨리 나오는 곳",""]
+      ["BleepingComputer","https://www.bleepingcomputer.com/","제로데이·랜섬웨어 속보. 해외 소식 탭에 반영","반영됨"],
+      ["The Hacker News","https://thehackernews.com/","주요 취약점 요약 기사. 해외 소식 탭에 반영","반영됨"],
+      ["watchTowr Labs","https://labs.watchtowr.com/","경계 장비 취약점 분석·PoC가 빨리 나오는 곳. 해외 소식 탭에 반영","반영됨"],
+      ["SecurityWeek","https://www.securityweek.com/","기업 보안 뉴스·패치 소식. 해외 소식 탭에 반영","반영됨"],
+      ["SANS ISC","https://isc.sans.edu/","인터넷 스캔·공격 동향 일지. 해외 소식 탭에 반영","반영됨"]
     ]}
   ];
 

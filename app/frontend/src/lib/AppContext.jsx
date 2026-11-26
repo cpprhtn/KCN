@@ -3,7 +3,7 @@ import { LS, lsMigrated } from "./util.js";
 import { initialListState, PAGE } from "./list.js";
 import { useData } from "./useData.js";
 
-export const VIEWS = ["brief", "ai", "kev", "knvd", "upd", "pkg", "kisa", "critical", "insights", "sources", "routine"];
+export const VIEWS = ["brief", "ai", "kev", "knvd", "intel", "upd", "pkg", "kisa", "critical", "insights", "sources", "routine"];
 export const REF_VIEWS = ["sources", "routine", "insights"];
 
 const Ctx = createContext(null);

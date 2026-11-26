@@ -80,17 +80,23 @@ function Body({ body }) {
 
 const sevCls = (it) => (it.cvss >= 9 ? "crit" : it.cvss != null ? "kev" : "kisa");
 
+export const KIND = { gov: "정부·CERT", vendor: "제조사", exploit: "익스플로잇·연구", news: "보안 뉴스" };
+export const feedOf = (data, it) => (data.rss.feeds || []).find((f) => f.name === it.feed) || {};
+export const groupOf = (data, it) => feedOf(data, it).group || "knvd";
+
 export function KnvdItem({ it }) {
   const { data, done } = useApp();
   const tx = rssText(data, it);
   const key = "rss:" + it.feed + ":" + it.id;
   const kevIds = useMemo(() => new Set(data.kev.map((k) => k.id)), [data.kev]);
   const kevHits = it.cves.filter((c) => kevIds.has(c));
-  const feedLabel = ((data.rss.feeds || []).find((f) => f.name === it.feed) || {}).label || it.feed;
+  const meta = feedOf(data, it);
+  const feedLabel = meta.label || it.feed;
+  const intel = meta.group === "intel";
   return (
     <li className={"item" + (done[key] ? " done" : "")}>
       <div className={"score " + sevCls(it)}>
-        {it.cvss != null ? <><b>{Number(it.cvss).toFixed(1)}</b><span>CVSS</span></> : <><b>공지</b><span>{mmdd(it.date)}</span></>}
+        {it.cvss != null ? <><b>{Number(it.cvss).toFixed(1)}</b><span>CVSS</span></> : <><b>{intel ? (KIND[meta.kind] || "소식").slice(0, 2) : "공지"}</b><span>{mmdd(it.date)}</span></>}
       </div>
       <div className="body">
         <div className="line1">
@@ -100,6 +106,7 @@ export function KnvdItem({ it }) {
         {tx.lead && <p className={it.lang === "en" && !tx.mt ? "ko-en" : "ko"} title={tx.orig}>{tx.lead}</p>}
         <div className="badges">
           <Badge cls="plain">{feedLabel}</Badge>
+          {intel && KIND[meta.kind] && <Badge cls={meta.kind === "exploit" ? "poc" : "plain"}>{KIND[meta.kind]}</Badge>}
           {it.sev && <Badge cls={it.cvss >= 9 ? "rw" : "plain"}>{it.sev}</Badge>}
           {kevHits.length > 0 && <Badge cls="rw">실제 악용(KEV) {kevHits.length}건</Badge>}
           {it.cves.length > 1 && <Badge cls="plain">CVE {it.cves.length}건</Badge>}
@@ -117,7 +124,7 @@ export function KnvdItem({ it }) {
               <Body body={it.body} />
             </div>
           </details>
-          <ExtLink href={it.link}>KNVD 원문 ↗</ExtLink>
+          <ExtLink href={it.link}>{intel ? feedLabel + " 원문 ↗" : "KNVD 원문 ↗"}</ExtLink>
           <DoneBox id={key} />
         </div>
       </div>
@@ -131,32 +138,51 @@ const matches = (data, it, q) => {
   return (it.title + " " + tx.title + " " + it.body + " " + it.cves.join(" ")).toLowerCase().includes(q);
 };
 
-export default function Knvd() {
+const GROUP = {
+  knvd: {
+    id: "v-knvd", title: "KNVD", kindSeg: false,
+    head: "KISA 보안취약점 정보포털(KNVD)의 보안공지와 국내 공개 취약점입니다. RSS를 주기적으로 읽어 모두 데이터베이스에 쌓습니다.",
+  },
+  intel: {
+    id: "v-intel", title: "해외 소식", kindSeg: true,
+    head: "해외 정부·CERT(CISA, CERT-EU, JVN), 제조사 PSIRT(Microsoft, Cisco, Fortinet, Palo Alto), 익스플로잇·연구(ZDI, Exploit-DB, watchTowr), 보안 뉴스를 모아 둔 곳입니다. 모두 데이터베이스에 쌓이고 하루 3번 AI 요약의 입력이 됩니다.",
+  },
+};
+
+export function FeedView({ group }) {
+  const g = GROUP[group];
   const { data, ready, loadMsg } = useApp();
   const [feed, setFeed] = useState("all");
+  const [kind, setKind] = useState("all");
+  const [cveOnly, setCveOnly] = useState(false);
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(STEP);
   const [older, setOlder] = useState({ items: [], more: true, busy: false, err: "" });
 
-  const feeds = data.rss.feeds || [];
-  const opts = [["all", "전체"], ...feeds.map((f) => [f.name, f.label])];
+  const feeds = useMemo(() => (data.rss.feeds || []).filter((f) => (f.group || "knvd") === group), [data.rss.feeds, group]);
+  const names = useMemo(() => new Set(feeds.map((f) => f.name)), [feeds]);
+  const kindOf = useMemo(() => Object.fromEntries(feeds.map((f) => [f.name, f.kind])), [feeds]);
+  const kinds = Object.keys(KIND).filter((k) => feeds.some((f) => f.kind === k));
+  const kindOpts = [["all", "전체"], ...kinds.map((k) => [k, KIND[k]])];
+  const opts = [["all", "전체"], ...feeds.filter((f) => kind === "all" || f.kind === kind).map((f) => [f.name, f.label])];
   const qq = q.trim().toLowerCase();
   const all = useMemo(() => {
     const seen = new Set(), out = [];
     for (const it of data.rss.items.concat(older.items)) {
       const k = it.feed + ":" + it.id;
-      if (!seen.has(k)) { seen.add(k); out.push(it); }
+      if (names.has(it.feed) && !seen.has(k)) { seen.add(k); out.push(it); }
     }
     return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  }, [data.rss.items, older.items]);
-  const arr = all.filter((it) => (feed === "all" || it.feed === feed) && matches(data, it, qq));
+  }, [data.rss.items, older.items, names]);
+  const arr = all.filter((it) => (feed === "all" || it.feed === feed) && (kind === "all" || kindOf[it.feed] === kind)
+    && (!cveOnly || it.cves.length > 0) && matches(data, it, qq));
 
   const reset = (fn) => { fn(); setShown(STEP); setOlder({ items: [], more: true, busy: false, err: "" }); };
 
   // Everything older than the snapshot lives only in the database: page through /api/rss.
   const loadOlder = () => {
     const last = arr[arr.length - 1];
-    const p = new URLSearchParams({ limit: "50" });
+    const p = new URLSearchParams({ limit: "50", group });
     if (feed !== "all") p.set("feed", feed);
     if (last) p.set("before", last.at);
     if (qq) p.set("q", q.trim());
@@ -167,20 +193,24 @@ export default function Knvd() {
   };
 
   const totalStored = feeds.reduce((s, f) => s + (f.total || 0), 0);
+  const inSnap = data.rss.items.filter((it) => names.has(it.feed)).length;
+  const days = group === "intel" ? data.rss.intelDays || 30 : data.rss.days || 180;
   return (
-    <FilterSection id="v-knvd" summary={[labelOf(opts, feed)]}>
+    <FilterSection id={g.id} summary={[labelOf(kindOpts, kind), labelOf(opts, feed)].filter((x) => x && x !== "전체")}>
       {(fbtn) => <>
-        <PageHead title="KNVD">KISA 보안취약점 정보포털(KNVD)의 보안공지와 국내 공개 취약점입니다. RSS를 주기적으로 읽어 모두 데이터베이스에 쌓습니다.</PageHead>
+        <PageHead title={g.title}>{g.head}</PageHead>
         <div className="toolbar">
           {fbtn}
+          {g.kindSeg && kinds.length > 1 && <Seg label="종류" opts={kindOpts} value={kind} onPick={(v) => reset(() => { setKind(v); setFeed("all"); })} />}
           <Seg label="피드" opts={opts} value={feed} onPick={(v) => reset(() => setFeed(v))} />
+          {g.kindSeg && <Seg label="CVE" opts={[[false, "모든 글"], [true, "CVE 있는 글만"]]} value={cveOnly} onPick={(v) => reset(() => setCveOnly(v))} />}
           <input type="search" placeholder="제목, 본문, CVE 검색" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />
         </div>
         <div className="small muted">
           {feeds.map((f, i) => (
             <span key={f.name} className={f.status === "failed" ? "warn" : undefined}>
               {i ? " · " : ""}{f.label} 누적 {fmt(f.total || 0)}건
-              {f.fetchedAt ? " (" + new Date(f.fetchedAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) + (f.status === "failed" ? " 이후 가져오지 못함)" : " 확인)") : ""}
+              {f.fetchedAt ? " (" + new Date(f.fetchedAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) + (f.status === "failed" ? " 이후 가져오지 못함)" : " 확인)") : f.status === "failed" ? " (가져오지 못함)" : ""}
             </span>
           ))}
         </div>
@@ -193,15 +223,23 @@ export default function Knvd() {
         <div className="more">
           {arr.length > shown
             ? <button className="btn ghost" type="button" onClick={() => setShown((s) => s + STEP)}>더 보기 ({fmt(arr.length - shown)}건 남음)</button>
-            : ready && totalStored > data.rss.items.length && older.more && (
+            : ready && totalStored > inSnap && older.more && (
               <button className="btn ghost" type="button" disabled={older.busy} onClick={loadOlder}>
                 {older.busy ? "불러오는 중…" : qq ? "전체 기록에서 더 찾기" : "이전 기록 더 불러오기"}
               </button>
             )}
           {older.err && <span className="small muted">{older.err}</span>}
         </div>
-        <p className="muted small">처음 화면에는 최근 {data.rss.days || 180}일 글이 보이고, 그보다 오래된 글은 데이터베이스에서 불러옵니다. 영어로 된 글은 LibreTranslate로 한국어 번역해 보여 주며(원문은 제목에 마우스를 올리거나 본문에서 확인), 번역이 끝나기 전에는 원문이 그대로 보입니다.</p>
+        <p className="muted small">처음 화면에는 최근 {days}일 글이 보이고, 그보다 오래된 글은 데이터베이스에서 불러옵니다. 영어로 된 글은 LibreTranslate로 한국어 번역해 보여 주며(원문은 제목에 마우스를 올리거나 본문에서 확인), 번역이 끝나기 전에는 원문이 그대로 보입니다.{group === "intel" ? " 보안 뉴스의 \"악용\" 보도는 KEV·제조사 공지로 다시 확인하세요." : ""}</p>
       </>}
     </FilterSection>
   );
+}
+
+export default function Knvd() {
+  return <FeedView group="knvd" />;
+}
+
+export function Intel() {
+  return <FeedView group="intel" />;
 }

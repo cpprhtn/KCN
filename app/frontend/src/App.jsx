@@ -6,7 +6,7 @@ import { Icon } from "./components/Icon.jsx";
 import Brief from "./views/Brief.jsx";
 import AiHistory from "./views/AiHistory.jsx";
 import ListView from "./views/ListView.jsx";
-import Knvd from "./views/Knvd.jsx";
+import Knvd, { Intel } from "./views/Knvd.jsx";
 import Updates from "./views/Updates.jsx";
 import Packages from "./views/Packages.jsx";
 import Kisa from "./views/Kisa.jsx";
@@ -85,6 +85,7 @@ const TABS = [
   ["brief", "today", "오늘"],
   ["kev", "flame", "실제 악용"],
   ["knvd", "flag", "KNVD"],
+  ["intel", "globe", "해외 소식"],
   ["upd", "update", "제품 업데이트"],
   ["pkg", "box", "패키지"],
   ["kisa", "flag", "KISA 권고"],
@@ -95,14 +96,16 @@ const TABS = [
 
 function counts(data) {
   if (!data.meta) return {};
-  const d14 = daysAgo(14), d30 = daysAgo(30);
+  const d7 = daysAgo(7), d14 = daysAgo(14), d30 = daysAgo(30);
+  const grp = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f.group || "knvd"]));
   return {
     kev: data.kev.length,
     critical: data.critical.filter((c) => c.published >= d14).length,
     upd: data.updates.filter((g) => g.date >= d30).length,
     pkg: data.pkg.ghsa.length || "",
     kisa: data.kisa.filter((k) => k.date >= d30).length,
-    knvd: data.rss.items.filter((r) => r.date >= d30).length || "",
+    knvd: data.rss.items.filter((r) => r.date >= d30 && grp[r.feed] !== "intel").length || "",
+    intel: data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length || "",
   };
 }
 
@@ -153,6 +156,8 @@ function Sidebar() {
           <div><dt>인증 없이 원격</dt><dd>로그인 없이 네트워크 너머에서 공격할 수 있음. 외부에 열린 서비스라면 특히 급합니다.</dd></div>
           <div><dt>경계 장비</dt><dd>VPN·방화벽·공유기처럼 인터넷과 내부망 사이에 있는 장비. 공개 직후 대량 스캔이 시작됩니다.</dd></div>
           <div><dt>KNVD</dt><dd>KISA 보안취약점 정보포털. 국내 제품 취약점과 보안공지를 한국어로 냅니다.</dd></div>
+          <div><dt>PSIRT</dt><dd>제조사의 제품 보안 대응팀. Cisco·Fortinet 같은 벤더가 자기 제품 취약점과 패치를 직접 공지하는 곳입니다.</dd></div>
+          <div><dt>EPSS</dt><dd>FIRST가 매일 계산하는 "30일 안에 실제 공격에 쓰일 확률". AI 요약이 우선순위를 정할 때 참고합니다.</dd></div>
           <div><dt>확인함</dt><dd>처리했거나 해당 없음을 확인한 항목. 오늘의 판정에서 빠집니다(이 브라우저에만 저장).</dd></div>
         </dl>
       </details>
@@ -177,6 +182,7 @@ function Main() {
       {view === "ai" && <AiHistory />}
       {(view === "kev" || view === "critical") && <ListView key={view} kind={view} />}
       {view === "knvd" && <Knvd />}
+      {view === "intel" && <Intel />}
       {view === "upd" && <Updates />}
       {view === "pkg" && <Packages />}
       {view === "kisa" && <Kisa />}
@@ -184,7 +190,7 @@ function Main() {
       {view === "sources" && <Sources />}
       {view === "routine" && <Routine />}
 
-      <p className="muted small">서버에서 정해진 일정에 자동 갱신됩니다(CVE·KEV 매일, KNVD RSS 30분마다, AI 요약 7시·12시·19시). 한국어 설명은 LibreTranslate 기계 번역이라 어색할 수 있으니 원문(영문)과 벤더 공지를 함께 확인하세요. 데이터: CISA KEV(GitHub 공식 미러), CVE List V5(CVEProject/cvelistV5), CISA Vulnrichment(SSVC), KISA KNVD·보호나라. CVSS는 CNA 점수를 우선하고, 없으면 CISA ADP 점수를 씁니다. "경계 장비"는 벤더·제품명 기반 추정입니다. 조치 판단은 벤더 공지로 최종 확인하세요.</p>
+      <p className="muted small">서버에서 정해진 일정에 자동 갱신됩니다(CVE·KEV 매일, KNVD RSS 30분마다, 해외 소식 1시간마다, AI 요약 7시·12시·19시). 한국어 설명은 LibreTranslate 기계 번역이라 어색할 수 있으니 원문(영문)과 벤더 공지를 함께 확인하세요. 데이터: CISA KEV(GitHub 공식 미러), CVE List V5(CVEProject/cvelistV5), CISA Vulnrichment(SSVC), KISA KNVD·보호나라, 해외 정부·CERT·제조사 PSIRT·익스플로잇·보안 뉴스 RSS, FIRST EPSS. CVSS는 CNA 점수를 우선하고, 없으면 CISA ADP 점수를 씁니다. "경계 장비"는 벤더·제품명 기반 추정입니다. 조치 판단은 벤더 공지로 최종 확인하세요.</p>
       <footer className="site-foot">
         <span>만들고 관리하는 사람</span>
         <a href="https://github.com/cpprhtn" target="_blank" rel="noopener">GitHub · cpprhtn ↗</a>

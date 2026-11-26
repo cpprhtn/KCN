@@ -1,4 +1,9 @@
-"""RSS/Atom feed poller (KNVD 보안공지·공개 취약점 + any feed listed in RSS_FEEDS).
+"""RSS/Atom/RDF feed poller.
+
+Two groups of feeds share the rss_items table:
+  knvd   RSS_FEEDS   KNVD 보안공지·공개 취약점 (+ anything the operator adds) -> KNVD tab
+  intel  INTEL_FEEDS 해외 정부·CERT, 제조사 PSIRT, 익스플로잇·연구, 보안 뉴스 -> 해외 소식 tab
+Both are fed into the AI briefing (summary.build_digest).
 
 Feeds only carry their latest ~10 entries, so the worker polls them every RSS_INTERVAL_MIN and keeps every
 entry it has ever seen in the rss_items table (never pruned). The browser reads the "rss" snapshot
@@ -17,6 +22,7 @@ import logging
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 
 from psycopg.types.json import Jsonb
 
@@ -35,19 +41,41 @@ TAG_RE = re.compile(r"<[^>]+>")
 MD_ESC_RE = re.compile(r"\\([\[\]()*_~`#|\\-])")       # KNVD bodies carry markdown escapes like \[1\]
 ATOM = "{http://www.w3.org/2005/Atom}"
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
+RSS1 = "{http://purl.org/rss/1.0/}"
+RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
+DC = "{http://purl.org/dc/elements/1.1/}"
+KINDS = ("gov", "vendor", "exploit", "news")
+# "CVSS v3.1 base score 9.8", "CVSSv3 Score: 8.1", "assigned a CVSS rating of 7.8"
+CVSS_TEXT_RE = re.compile(r"CVSS\s*(?:v?[234](?:\.\d)?)?\s*(?:base\s*)?(?:score|rating)?\s*(?:of|:|=|is)?\s*(\d{1,2}\.\d)\b", re.I)
 
 
-def feeds():
-    """[(name, label, url)] from RSS_FEEDS: 'name|label|url' entries separated by ';' or newlines."""
+def _parse_list(text, group, var):
     out = []
-    for part in re.split(r"[;\n]", config.RSS_FEEDS):
+    for part in re.split(r"[;\n]", text or ""):
         bits = [b.strip() for b in part.split("|")]
-        if len(bits) == 3 and bits[0] and bits[2].startswith("http"):
-            if re.fullmatch(r"[a-z0-9_-]{1,32}", bits[0]):
-                out.append(tuple(bits))
-            else:
-                log.warning("RSS_FEEDS 이름은 영문 소문자·숫자·-_ 만 됩니다: %r", bits[0])
+        if len(bits) not in (3, 4) or not bits[0] or not bits[2].startswith("http"):
+            continue
+        if not re.fullmatch(r"[a-z0-9_-]{1,32}", bits[0]):
+            log.warning("%s 이름은 영문 소문자·숫자·-_ 만 됩니다: %r", var, bits[0])
+            continue
+        kind = bits[3].lower() if len(bits) == 4 and bits[3].lower() in KINDS else ("news" if group == "intel" else "")
+        out.append((bits[0], bits[1], bits[2], group, kind))
     return out
+
+
+def feeds(group=None):
+    """[(name, label, url, group, kind)] from RSS_FEEDS (group 'knvd') and INTEL_FEEDS (group 'intel').
+    Entries are 'name|label|url' (+ '|kind' for INTEL_FEEDS) separated by ';' or newlines."""
+    out = _parse_list(config.RSS_FEEDS, "knvd", "RSS_FEEDS")
+    if config.INTEL_ENABLED:
+        taken = {f[0] for f in out}
+        for f in _parse_list(config.INTEL_FEEDS, "intel", "INTEL_FEEDS"):
+            if f[0] in taken:
+                log.warning("INTEL_FEEDS 이름 %r 이 RSS_FEEDS와 겹쳐 건너뜁니다", f[0])
+                continue
+            taken.add(f[0])
+            out.append(f)
+    return [f for f in out if group is None or f[3] == group]
 
 
 # ---------------------------------------------------------------- parsing
@@ -132,6 +160,12 @@ def extras(body):
                     if 0 <= v <= 10 and (best is None or v > best):
                         best = v
                         sev = row[si] if si is not None and si < len(row) else sev
+    if best is None:
+        # advisories without a table: "CVSSv3 Score: 8.1", "assigned a CVSS rating of 7.8"
+        vals = [float(m.group(1)) for m in CVSS_TEXT_RE.finditer(body)]
+        vals = [v for v in vals if 0 < v <= 10]
+        if vals:
+            best = max(vals)
     out = {}
     if best is not None:
         out["cvss"] = best
@@ -140,10 +174,22 @@ def extras(body):
     return out
 
 
-def parse(xml_text, feed):
+def parse(xml_text, feed, body_max=None):
+    if isinstance(xml_text, bytes):
+        xml_text = xml_text.lstrip(b"\xef\xbb\xbf \t\r\n")
+    else:
+        xml_text = xml_text.lstrip("\ufeff \t\r\n")
     root = ET.fromstring(xml_text)
     out = []
-    if root.tag == ATOM + "feed":
+    if root.tag == RDF + "RDF":                                   # RSS 1.0 (JVN 등)
+        for it in root.findall(RSS1 + "item"):
+            link = (it.findtext(RSS1 + "link") or "").strip()
+            out.append({"title": it.findtext(RSS1 + "title") or "", "link": link,
+                        "raw": it.findtext(CONTENT) or it.findtext(RSS1 + "description") or "",
+                        "guid": it.get(RDF + "about") or link,
+                        "date": _date(it.findtext(DC + "date") or it.findtext("{http://purl.org/dc/terms/}modified")),
+                        "category": ", ".join((c.text or "").strip() for c in it.findall(DC + "subject") if (c.text or "").strip())})
+    elif root.tag == ATOM + "feed":
         entries = root.findall(ATOM + "entry")
         for e in entries:
             link = ""
@@ -169,12 +215,12 @@ def parse(xml_text, feed):
         title = " ".join(html.unescape(TAG_RE.sub("", x["title"])).split())
         if not title:
             continue
-        body = clean_html(x["raw"])[: config.RSS_BODY_MAX]
+        body = clean_html(x["raw"])[: body_max or config.RSS_BODY_MAX]
         guid = x["guid"]
         m = re.search(r"[?&]id=([A-Za-z0-9_-]+)", guid)        # KNVD: detail?id=<hex>
         guid = m.group(1) if m else hashlib.sha1(guid.encode("utf-8")).hexdigest()[:24]
         cves = sorted({c.upper() for c in CVE_RE.findall(title + "\n" + body)})
-        items.append({"feed": feed, "guid": guid, "title": title, "link": x["link"], "body": body,
+        items.append({"feed": feed, "guid": guid, "title": title, "link": " ".join(x["link"].split()), "body": body,
                       "category": x["category"][:200], "published": x["date"], "cves": cves,
                       "lang": lang_of(title, body), "extra": extras(body)})
     return items
@@ -212,11 +258,13 @@ def tr_keys(it):
     return base + ":t", base + ":d"
 
 
-def queue_translation(cur, it):
+def queue_translation(cur, it, intel=False):
     if it["lang"] != "en":
         return 0
     kt, kd = tr_keys(it)
-    rows = [(kt, translate.prep(it["title"]), 1), (kd, translate.prep(lead_text(it["body"])), 2)]
+    # intel feeds bring many more entries: after KEV/Critical (0-1) for titles, after the archive (4) for bodies
+    pt, pd = (2, 5) if intel else (1, 2)
+    rows = [(kt, translate.prep(it["title"]), pt), (kd, translate.prep(lead_text(it["body"])), pd)]
     n = 0
     for key, src, pr in rows:
         if not src:
@@ -261,29 +309,35 @@ COLS = "feed, guid, title, link, body, category, published, cves, lang, extra, f
 
 
 def build_snapshot(cur, status=None):
-    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=config.RSS_SNAPSHOT_DAYS)
+    now = dt.datetime.now(dt.timezone.utc)
     meta = []
     items = []
-    for name, label, url in feeds():
+    for name, label, url, group, kind in feeds():
+        intel = group == "intel"
+        since = now - dt.timedelta(days=config.INTEL_SNAPSHOT_DAYS if intel else config.RSS_SNAPSHOT_DAYS)
         cur.execute(f"""SELECT {COLS} FROM rss_items WHERE feed = %s AND published >= %s
-                        ORDER BY published DESC, guid LIMIT %s""", (name, since, config.RSS_SNAPSHOT_MAX))
+                        ORDER BY published DESC, guid LIMIT %s""",
+                    (name, since, config.INTEL_SNAPSHOT_MAX if intel else config.RSS_SNAPSHOT_MAX))
         rows = cur.fetchall()
         items.extend(row_json(r) for r in rows)
         cur.execute("SELECT count(*), min(published) FROM rss_items WHERE feed = %s", (name,))
         total, oldest = cur.fetchone()
         st = (status or {}).get(name) or {}
-        meta.append({"name": name, "label": label, "url": url, "total": total, "inSnapshot": len(rows),
-                     "oldest": oldest.isoformat(timespec="seconds") if oldest else None, **st})
-    body = {"generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            "days": config.RSS_SNAPSHOT_DAYS, "feeds": meta, "items": items}
+        meta.append({"name": name, "label": label, "url": url, "group": group, "kind": kind, "total": total,
+                     "inSnapshot": len(rows), "oldest": oldest.isoformat(timespec="seconds") if oldest else None, **st})
+    items.sort(key=lambda d: d["at"], reverse=True)
+    body = {"generatedAt": now.isoformat(timespec="seconds"),
+            "days": config.RSS_SNAPSHOT_DAYS, "intelDays": config.INTEL_SNAPSHOT_DAYS, "feeds": meta, "items": items}
     return db.put_snapshot(cur, "rss", body)
 
 
-def history(cur, feed=None, before=None, q=None, limit=50):
+def history(cur, feed=None, before=None, q=None, limit=50, group=None):
     """Older entries for /api/rss (the whole archive, newest first)."""
     where, args = [], []
     if feed:
         where.append("feed = %s"); args.append(feed)
+    elif group:
+        where.append("feed = ANY(%s)"); args.append([f[0] for f in feeds(group)])
     if before:
         where.append("published < %s"); args.append(before)
     if q:
@@ -296,19 +350,57 @@ def history(cur, feed=None, before=None, q=None, limit=50):
     return [row_json(r) for r in cur.fetchall()]
 
 
-def run():
-    """Poll every feed once. Returns a stats dict."""
+def _due(prev, name, now):
+    """Intel feeds are polled at most every INTEL_INTERVAL_MIN (the RSS loop itself runs more often)."""
+    st = prev.get(name) or {}
+    at = _date(st.get("fetchedAt")) if st.get("status") == "ok" else None
+    return at is None or now - at >= dt.timedelta(minutes=config.INTEL_INTERVAL_MIN - 2)
+
+
+def _fetch(feed, now):
+    name, label, url, group, kind = feed
+    intel = group == "intel"
+    its = parse(_get(url), name, body_max=config.INTEL_BODY_MAX if intel else None)
+    if intel:
+        # vendor feeds such as MSRC list thousands of entries: keep the newest few, skip the old ones
+        oldest = now - dt.timedelta(days=config.INTEL_MAX_AGE_DAYS)
+        its = [it for it in its if it["published"] is None or it["published"] >= oldest]
+        its.sort(key=lambda it: it["published"] or now, reverse=True)
+        its = its[: config.INTEL_MAX_PER_FETCH]
+    return its
+
+
+def run(force=False):
+    """Poll every feed once (intel feeds only when due, unless force). Returns a stats dict."""
     now = dt.datetime.now(dt.timezone.utc)
-    status, stats = {}, {"new": 0, "updated": 0, "queued": 0, "failed": []}
+    status, stats = {}, {"new": 0, "updated": 0, "queued": 0, "failed": [], "skipped": 0}
+    with db.connect() as c:
+        with c.cursor() as cur:
+            prev0 = db.kv_get(cur, "rss_status", {}) or {}
+    todo = []
+    for f in feeds():
+        if f[3] == "intel" and not force and not _due(prev0, f[0], now):
+            stats["skipped"] += 1
+            continue
+        todo.append(f)
     fetched = {}
-    for name, label, url in feeds():
+    intel = {f[0] for f in todo if f[3] == "intel"}
+
+    def one(f):
         try:
-            fetched[name] = parse(_get(url), name)
-            status[name] = {"status": "ok", "fetchedAt": now.isoformat(timespec="seconds"), "count": len(fetched[name])}
+            return f[0], _fetch(f, now), None
         except Exception as e:
-            log.warning("RSS %s 실패: %s", name, e)
-            stats["failed"].append(name)
-            status[name] = {"status": "failed", "error": str(e)[:200]}
+            return f[0], None, e
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for name, its, err in ex.map(one, todo):
+            if err is None:
+                fetched[name] = its
+                status[name] = {"status": "ok", "fetchedAt": now.isoformat(timespec="seconds"), "count": len(its)}
+            else:
+                log.warning("RSS %s 실패: %s", name, err)
+                stats["failed"].append(name)
+                status[name] = {"status": "failed", "error": str(err)[:200]}
     with db.connect() as c, db.advisory_lock(c, db.LOCK_RSS) as got:
         if not got:
             return {"skipped": "busy"}
@@ -321,12 +413,13 @@ def run():
                     r = upsert(cur, it)
                     if r:
                         stats[r] += 1
-                    stats["queued"] += queue_translation(cur, it)
+                    stats["queued"] += queue_translation(cur, it, intel=name in intel)
             for name, st in status.items():
                 # on failure keep the last successful fetchedAt so the page can say how stale it is
                 prev[name] = st if st["status"] == "ok" else {**(prev.get(name) or {}), **st}
             db.kv_set(cur, "rss_status", prev)
             build_snapshot(cur, prev)
         c.commit()
-    log.info("RSS 새 글 %d, 바뀐 글 %d, 번역 대기 %d, 실패 %s", stats["new"], stats["updated"], stats["queued"], stats["failed"] or "-")
+    log.info("RSS 새 글 %d, 바뀐 글 %d, 번역 대기 %d, 건너뜀 %d, 실패 %s", stats["new"], stats["updated"], stats["queued"],
+             stats["skipped"], stats["failed"] or "-")
     return stats
