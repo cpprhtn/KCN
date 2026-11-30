@@ -4,6 +4,7 @@ import { domesticItems, isDone } from "../lib/domestic.js";
 import { daysAgo, fmt, kisaRelated, mmdd } from "../lib/util.js";
 import { Badge, CveLink, ExtLink, FilterSection, labelOf, PageHead, Seg } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
+import { Term } from "../components/Term.jsx";
 import { Body, leadOf } from "./Knvd.jsx";
 
 const STEP = 30;
@@ -107,7 +108,7 @@ function DomItem({ n, done }) {
           {n.srcs.map((s) => <Badge key={s} cls="plain">{feedLabel(s)}</Badge>)}
           {KIND[n.kind] && n.srcs.includes("kisa") && <Badge cls="plain">{KIND[n.kind]}</Badge>}
           {n.sev && <Badge cls="plain">{n.sev}</Badge>}
-          {kevHits.length > 0 && <Badge cls="exploit">실제 악용(KEV) {kevHits.length}건</Badge>}
+          {kevHits.length > 0 && <Term k="kev" cls="exploit">{"실제 악용(KEV) " + kevHits.length + "건"}</Term>}
           {!kevHits.length && rel.kev.length > 0 && <Badge cls="exploit">같은 벤더 KEV 30일 {rel.kev.length}건</Badge>}
           {rel.crit.length > 0 && <Badge cls="poc">즉시 위험 Critical {rel.crit.length}건</Badge>}
         </div>

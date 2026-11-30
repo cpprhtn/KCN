@@ -4,12 +4,13 @@ import { collectCve } from "../lib/cvedetail.js";
 import { cweName, fixLines, isRce, koOf, REF_LINKS } from "../lib/util.js";
 import { Badge, DoneBox, ExtLink, PageHead } from "../components/common.jsx";
 import { MineBadge } from "../components/Stack.jsx";
+import { Term } from "../components/Term.jsx";
 import { slotLabel } from "./AiHistory.jsx";
 
 const pct = (x) => (x * 100 >= 10 ? (x * 100).toFixed(0) : (x * 100).toFixed(1)) + "%";
 
 export default function CveDetail() {
-  const { data, summary, ready, loadMsg, param } = useApp();
+  const { data, summary, ready, loadMsg, param, mode } = useApp();
   const id = (param || "").toUpperCase();
   const d = useMemo(() => (ready ? collectCve(data, summary, id) : null), [data, summary, ready, id]);
   const [older, setOlder] = useState([]);
@@ -43,14 +44,14 @@ export default function CveDetail() {
         <div className="panel cve-head">
           <div className="badges">
             <MineBadge it={info} kind="cve" />
-            {kev && <Badge cls="exploit">실제 악용 (KEV)</Badge>}
-            {!kev && info.exploitation === "active" && <Badge cls="exploit">악용 확인 (SSVC)</Badge>}
-            {!exploited && /poc/.test(info.exploitation || "") && <Badge cls="poc">PoC 공개</Badge>}
-            {kev && kev.ransomware === "Known" && <Badge cls="exploit">랜섬웨어에 쓰임</Badge>}
-            {info.score != null && <Badge cls="info">CVSS {Number(info.score).toFixed(1)}</Badge>}
-            {info.epss != null && <Badge cls="info">EPSS {pct(info.epss)} (상위 {Math.max(0.1, (1 - info.epssP) * 100).toFixed(1)}%)</Badge>}
-            {isRce(info) && <Badge cls="info">인증 없이 원격</Badge>}
-            {info.edge && <Badge cls="info">경계 장비</Badge>}
+            {kev && <Term k="kev" cls="exploit" />}
+            {!kev && info.exploitation === "active" && <Term k="active" cls="exploit" />}
+            {!exploited && /poc/.test(info.exploitation || "") && <Term k="poc" cls="poc" />}
+            {kev && kev.ransomware === "Known" && <Term k="ransomware" cls="exploit" />}
+            {info.score != null && <Term k="cvss" cls="info" v={info.score} />}
+            {info.epss != null && <Term k="epss" cls="info">{(mode === "dev" ? "30일 내 공격 가능성 " : "EPSS ") + pct(info.epss) + " (상위 " + Math.max(0.1, (1 - info.epssP) * 100).toFixed(1) + "%)"}</Term>}
+            {isRce(info) && <Term k="rce" cls="info" />}
+            {info.edge && <Term k="edge" cls="info" />}
             {info.cwe && <Badge cls="info">{cweName(info.cwe)}</Badge>}
           </div>
           {(ko || info.summary) && <p className={ko ? "ko" : "ko-en"}>{ko || info.summary}</p>}

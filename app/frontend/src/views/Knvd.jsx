@@ -3,6 +3,7 @@ import { useApp } from "../lib/AppContext.jsx";
 import { fmt, koOf, mmdd } from "../lib/util.js";
 import { Badge, CveLink, DoneBox, ExtLink, FilterSection, labelOf, PageHead, Seg } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
+import { Term } from "../components/Term.jsx";
 
 const STEP = 30;
 
@@ -111,10 +112,10 @@ export function KnvdItem({ it }) {
           <Badge cls="plain">{feedLabel}</Badge>
           {intel && KIND[meta.kind] && <Badge cls={meta.kind === "exploit" ? "poc" : "plain"}>{KIND[meta.kind]}</Badge>}
           {it.sev && <Badge cls="plain">{it.sev}</Badge>}
-          {kevHits.length > 0 && <Badge cls="rw">실제 악용(KEV) {kevHits.length}건</Badge>}
+          {kevHits.length > 0 && <Term k="kev" cls="rw">{"실제 악용(KEV) " + kevHits.length + "건"}</Term>}
           {it.cves.length > 1 && <Badge cls="plain">CVE {it.cves.length}건</Badge>}
-          {tx.mt && <Badge cls="info">기계 번역</Badge>}
-          {it.lang === "en" && tx.pending && <Badge cls="info">번역 대기 중</Badge>}
+          {tx.mt && <Term k="mt" cls="info" />}
+          {it.lang === "en" && tx.pending && <Term k="pending" cls="info" />}
         </div>
         {it.cves.length > 0 && (
           <div className="act"><b>CVE</b>{it.cves.slice(0, 6).map((c) => <CveLink key={c} id={c} />)}{it.cves.length > 6 && <span className="muted small">외 {it.cves.length - 6}건</span>}</div>

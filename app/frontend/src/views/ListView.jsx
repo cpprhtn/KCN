@@ -4,6 +4,7 @@ import { downloadCsv, filtered, FILTERS, inRange, PAGE, RANGES } from "../lib/li
 import { cweName, enLead, fmt, isPoc, isRce, koOf, lagText, REF_LINKS } from "../lib/util.js";
 import { Badge, DoneBox, ExtLink, FilterSection, ItemAction, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
+import { Term } from "../components/Term.jsx";
 
 const SORTS = [["risk", "위험 신호순"], ["new", "최신순"]];
 const TEXT = {
@@ -89,16 +90,17 @@ function Item({ it, kind }) {
 
   const badges = [];
   if (kev) {
-    if (it.ransomware === "Known") badges.push(<Badge key="rw" cls="rw">랜섬웨어에 쓰임</Badge>);
-    if (it.forensic) badges.push(<Badge key="fo" cls="rw">침해 흔적도 점검</Badge>);
+    if (it.ransomware === "Known") badges.push(<Term key="rw" k="ransomware" cls="rw" />);
+    if (it.forensic) badges.push(<Term key="fo" k="forensic" cls="rw" />);
     if (it.lagDays != null && it.lagDays <= 7) badges.push(<Badge key="lag" cls="info">{lt}</Badge>);
   } else {
-    if (it.kev) badges.push(<Badge key="kev" cls="rw">실제 악용</Badge>);
-    else if (it.exploitation === "active") badges.push(<Badge key="act" cls="rw">악용 확인</Badge>);
-    else if (isPoc(it)) badges.push(<Badge key="poc" cls="poc">PoC 공개</Badge>);
-    if (isRce(it)) badges.push(<Badge key="rce" cls="plain">인증 없이 원격</Badge>);
+    if (it.kev) badges.push(<Term key="kev" k="kev" cls="rw" />);
+    else if (it.exploitation === "active") badges.push(<Term key="act" k="active" cls="rw" />);
+    else if (isPoc(it)) badges.push(<Term key="poc" k="poc" cls="poc" />);
+    if (isRce(it)) badges.push(<Term key="rce" k="rce" cls="plain" />);
   }
-  if (it.edge) badges.push(<Badge key="edge" cls="plain">경계 장비</Badge>);
+  if (it.edge) badges.push(<Term key="edge" k="edge" cls="plain" />);
+  if (it.epss != null && it.epss >= 0.001) badges.push(<Term key="epss" k="epss" cls="info" v={it.epss} />);
 
   const meta = [];
   if (kev) {
@@ -106,17 +108,17 @@ function Item({ it, kind }) {
     if (it.cwes && it.cwes[0]) meta.push(<Badge key="cwe" cls="plain">{cweName(it.cwes[0])}</Badge>);
     if (it.due) meta.push(<Badge key="due" cls="plain">미 연방기관 조치기한 {it.due}</Badge>);
   } else {
-    if (it.automatable === "yes") meta.push(<Badge key="auto" cls="plain">공격 자동화 가능</Badge>);
+    if (it.automatable === "yes") meta.push(<Term key="auto" k="auto" cls="plain" />);
     if (it.cwe) meta.push(<Badge key="cwe" cls="plain">{cweName(it.cwe)}</Badge>);
     if (it.scoreSource && it.scoreSource !== "CNA") meta.push(<Badge key="src" cls="plain">점수 출처: {it.scoreSource.replace("ADP:", "")}</Badge>);
   }
 
   return (
     <li className={"item " + (kev ? "is-kev" : "is-crit") + (done[it.id] ? " done" : "")}>
-      <div className={"score " + (kev || it.kev || it.exploitation === "active" ? "kev" : isPoc(it) ? "poc" : "crit")}>
+      <Term k={kev ? "kev" : "cvss"} className={"score " + (kev || it.kev || it.exploitation === "active" ? "kev" : isPoc(it) ? "poc" : "crit")}>
         {kev ? <><b>악용</b><span>{it.score != null ? "CVSS " + Number(it.score).toFixed(1) : "점수 없음"}</span></>
              : <><b>{Number(it.score).toFixed(1)}</b><span>CVSS</span></>}
-      </div>
+      </Term>
       <div className="body">
         <div className="line1">
           <span className="prod">{[it.vendor, it.product].filter((x) => x && x !== "n/a").join(" · ") || it.id}</span>

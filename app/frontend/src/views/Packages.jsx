@@ -4,6 +4,7 @@ import { PAGE } from "../lib/list.js";
 import { copyText, fmt, koOf, mmdd, uniq } from "../lib/util.js";
 import { Badge, CveLink, DoneBox, ExtLink, FilterSection, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
+import { Term } from "../components/Term.jsx";
 
 const KINDS = [["adv", "취약점 (High·Critical)"], ["mal", "악성 패키지"]];
 const SEVS = [["all", "High+Critical"], ["C", "Critical만"]];
@@ -161,11 +162,12 @@ function PkgItem({ it, adv }) {
         <div className="badges">
           <MineBadge it={it} kind={adv ? "ghsa" : "mal"} />
           {adv ? <>
-            {it.kev && <Badge cls="kev">실제 악용 (KEV)</Badge>}
+            {it.kev && <Term k="kev" cls="kev" />}
+            {it.epss != null && it.epss >= 0.001 && <Term k="epss" cls="info" v={it.epss} />}
             {uniq(it.p.map((x) => x.e)).map((e) => <Badge key={e} cls="plain">{e}</Badge>)}
             {fx.length ? <Badge cls="plain mono">수정: {fx.slice(0, 2).join(", ") + (fx.length > 2 ? " …" : "")}</Badge> : <Badge cls="plain">수정 버전 미공개</Badge>}
           </> : <>
-            <Badge cls="exploit">악성코드 포함</Badge>
+            <Term k="mal" cls="exploit" />
             {it.k === "compromised" && <Badge cls="exploit">유명 패키지 · 계정 탈취 의심</Badge>}
             {it.k === "typosquat" && it.t && <Badge cls="exploit">{it.t} 이름 흉내</Badge>}
             <Badge cls="plain">{it.e}</Badge>

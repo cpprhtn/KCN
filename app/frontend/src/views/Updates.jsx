@@ -3,6 +3,7 @@ import { useApp } from "../lib/AppContext.jsx";
 import { daysAgo, groupText, isRce, koOf } from "../lib/util.js";
 import { Badge, CveLink, DoneBox, FilterSection, GroupAction, labelOf, PageHead, Seg } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
+import { Term } from "../components/Term.jsx";
 
 const RANGE = [[7, "7일"], [30, "30일"], [90, "90일"]];
 const SEV = [["all", "7.0 이상 전부"], ["urgent", "급한 것만"]];
@@ -48,7 +49,7 @@ export default function Updates() {
 }
 
 function Group({ g, done }) {
-  const { data } = useApp();
+  const { data, mode } = useApp();
   const gt = groupText(data, g);
   const items = g.items || [];
   return (
@@ -63,11 +64,11 @@ function Group({ g, done }) {
         <div className={gt.ko ? "ko" : "ko-en"}>{gt.t}</div>
         <div className="badges">
           <MineBadge it={g} kind="upd" />
-          {g.kev.length > 0 ? <Badge cls="rw">실제 악용 {g.kev.length}건</Badge>
-            : g.exploited.length > 0 ? <Badge cls="poc">PoC 공개 {g.exploited.length}건</Badge> : null}
+          {g.kev.length > 0 ? <Term k="kev" cls="rw">{"실제 악용 " + g.kev.length + "건"}</Term>
+            : g.exploited.length > 0 ? <Term k="poc" cls="poc">{"PoC 공개 " + g.exploited.length + "건"}</Term> : null}
           <Badge cls="plain">CVE {g.count || g.cves.length}건</Badge>
           {g.nCrit > 0 && <Badge cls="plain">9.0점 이상 {g.nCrit}건</Badge>}
-          {g.nRemote > 0 && <Badge cls="plain">인증 없이 원격 {g.nRemote}건</Badge>}
+          {g.nRemote > 0 && <Term k="rce" cls="plain">{(mode === "dev" ? "로그인 없이 공격 가능 " : "인증 없이 원격 ") + g.nRemote + "건"}</Term>}
         </div>
         <GroupAction g={g} />
         <details className="tbl">

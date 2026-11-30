@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./lib/AppContext.jsx";
 import { GROUPS, groupOf, viewsOf } from "./lib/nav.js";
+import { GLOSSARY, TERMS } from "./lib/terms.js";
 import { CVE_ID } from "./lib/search.js";
 import { domesticItems } from "./lib/domestic.js";
 import { daysAgo, LS } from "./lib/util.js";
@@ -154,17 +155,13 @@ function Sidebar() {
       </nav>
       <details className="side-group gloss">
         <summary>용어가 낯설다면</summary>
+        <p className="muted small">목록의 배지를 누르면 그 자리에서 한 줄 설명이 뜹니다.</p>
         <dl>
           <div className="legend"><dt>색이 뜻하는 것</dt><dd><span className="b kev">빨강</span> 실제 악용·악성 패키지 · <span className="b poc">주황</span> 공격 코드(PoC) 공개 · <span className="b crit-n">진한 회색</span> 점수만 높음 · <span className="b info">회색</span> 참고 정보·번역 상태</dd></div>
-          <div><dt>실제 악용 (KEV)</dt><dd>미국 CISA가 "실제 공격에 쓰였다"고 확인한 취약점 목록. 점수와 상관없이 가장 먼저 처리합니다.</dd></div>
-          <div><dt>CVSS 점수</dt><dd>0~10점 심각도. 9.0 이상이 Critical. 점수가 높아도 실제 공격이 없을 수 있고, 반대도 있습니다.</dd></div>
-          <div><dt>PoC 공개</dt><dd>공격 방법을 보여 주는 코드가 공개됨. 곧 실제 공격으로 이어지기 쉽습니다.</dd></div>
-          <div><dt>인증 없이 원격</dt><dd>로그인 없이 네트워크 너머에서 공격할 수 있음. 외부에 열린 서비스라면 특히 급합니다.</dd></div>
-          <div><dt>경계 장비</dt><dd>VPN·방화벽·공유기처럼 인터넷과 내부망 사이에 있는 장비. 공개 직후 대량 스캔이 시작됩니다.</dd></div>
-          <div><dt>KNVD</dt><dd>KISA 보안취약점 정보포털. 국내 제품 취약점과 보안공지를 한국어로 냅니다.</dd></div>
-          <div><dt>PSIRT</dt><dd>제조사의 제품 보안 대응팀. Cisco·Fortinet 같은 벤더가 자기 제품 취약점과 패치를 직접 공지하는 곳입니다.</dd></div>
-          <div><dt>EPSS</dt><dd>FIRST가 매일 계산하는 "30일 안에 실제 공격에 쓰일 확률". AI 요약이 우선순위를 정할 때 참고합니다.</dd></div>
-          <div><dt>확인함</dt><dd>처리했거나 해당 없음을 확인한 항목. 오늘의 판정에서 빠집니다(이 브라우저에만 저장).</dd></div>
+          {GLOSSARY.map((k) => {
+            const t = TERMS[k], plain = mode === "dev" && typeof t.dev === "string" ? t.dev : "";
+            return <div key={k}><dt>{t.gloss}{plain ? " · " + plain : ""}</dt><dd>{t.tip}</dd></div>;
+          })}
         </dl>
       </details>
       {kisaWarn && <p className="fresh-sub">{kisaWarn}</p>}
