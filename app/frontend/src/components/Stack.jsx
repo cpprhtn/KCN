@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../lib/AppContext.jsx";
-import { addTerms, PRESETS, stackHits, stackSize } from "../lib/stack.js";
+import { addTerms, HIT_KIND, hitLabel, PRESETS, stackHits, stackSize } from "../lib/stack.js";
 import { Badge } from "./common.jsx";
 
 // Chip editor for "내 스택" (products, vendors, packages). Saved in this browser only.
@@ -46,16 +46,6 @@ export function StackBar({ mode = "sec", compact = false }) {
   );
 }
 
-const KIND_LABEL = { kev: "실제 악용", critical: "고위험 신규", upd: "제품 업데이트", ghsa: "패키지 취약점", mal: "악성 패키지", kisa: "KISA", rss: "KNVD" };
-const hitTitle = (h) => {
-  const it = h.it;
-  if (h.kind === "kev" || h.kind === "critical") return it.id + " " + [it.vendor, it.product].filter((x) => x && x !== "n/a").join(" · ");
-  if (h.kind === "upd") return it.vendor + " 보안 업데이트 (CVE " + (it.count || it.cves.length) + "건)";
-  if (h.kind === "ghsa") return it.id + " " + (it.p || []).map((p) => p.n).join(", ");
-  if (h.kind === "mal") return it.n + " (" + it.e + ")";
-  return it.title;
-};
-
 // "오늘" card: what in the recent data touches my stack. Without a stack it offers to set one up.
 export function MineCard() {
   const { data, ready, stack, mine, done, setView, setStackOnly, mode } = useApp();
@@ -75,8 +65,8 @@ export function MineCard() {
         <ul>
           {hits.slice(0, 8).map((h) => (
             <li key={h.kind + h.key}>
-              <Badge cls={h.rank >= 8 ? "exploit" : "info"}>{KIND_LABEL[h.kind]}</Badge>
-              <a href={"#" + h.view} onClick={(e) => { e.preventDefault(); setStackOnly(true); setView(h.view); }}>{hitTitle(h)}</a>
+              <Badge cls={h.rank >= 8 ? "exploit" : "info"}>{HIT_KIND[h.kind]}</Badge>
+              <a href={"#" + h.view} onClick={(e) => { e.preventDefault(); setStackOnly(true); setView(h.view); }}>{hitLabel(h)}</a>
               <span className="muted small">{h.date}</span>
             </li>
           ))}

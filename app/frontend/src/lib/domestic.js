@@ -46,8 +46,11 @@ export function urgentDomestic(data, done, since, items) {
       const kevHit = n.cves.some((c) => kevIds.has(c));
       // bodies say "악용할 수 있는" for almost every bug, so only explicit in-the-wild wording counts there
       const bodyHit = BODY_ITW_RE.test((n.body || "").slice(0, 1200));
-      if (!kevHit && !bodyHit && !URGENT_RE.test(n.title)) return null;
-      return { n, exploit: kevHit || bodyHit || EXPLOIT_RE.test(n.title) };
+      const word = (n.title.match(URGENT_RE) || [])[0];
+      if (!kevHit && !bodyHit && !word) return null;
+      const why = kevHit ? "KEV(실제 악용)에 오른 CVE 포함: " + n.cves.filter((c) => kevIds.has(c)).slice(0, 2).join(", ")
+        : bodyHit ? "본문에 실제 공격·악용 사례 언급" : "제목에 '" + word.trim() + "'";
+      return { n, exploit: kevHit || bodyHit || EXPLOIT_RE.test(n.title), why };
     })
     .filter(Boolean);
 }

@@ -28,7 +28,7 @@ function haystack(it, kind) {
     case "ghsa": return (it.p || []).map((p) => p.n).join(" | ");
     case "mal": return it.n || "";
     case "kisa": return [it.vendor, it.title].filter(Boolean).join(" | ");
-    case "rss": return it.title || "";
+    case "rss": case "intel": return it.title || "";
     default: return "";
   }
 }
@@ -55,8 +55,20 @@ export function stackMatcher(stack) {
 
 export const stackSize = (s) => (s.terms || []).length + (s.pkgs || []).length;
 
+export const HIT_KIND = { kev: "실제 악용", critical: "고위험 신규", upd: "제품 업데이트", ghsa: "패키지 취약점", mal: "악성 패키지", kisa: "KISA", rss: "KNVD", intel: "해외 소식" };
+
+// One-line title of a stack hit, for the 오늘 card and the copied report.
+export function hitLabel(h) {
+  const it = h.it;
+  if (h.kind === "kev" || h.kind === "critical") return it.id + " " + [it.vendor, it.product].filter((x) => x && x !== "n/a").join(" · ");
+  if (h.kind === "upd") return it.vendor + " 보안 업데이트 " + (it.products || []).slice(0, 3).join(", ") + " (CVE " + (it.count || it.cves.length) + "건)";
+  if (h.kind === "ghsa") return (it.p || []).map((p) => p.n).join(", ") + " · " + it.id;
+  if (h.kind === "mal") return it.n + " (" + it.e + ")";
+  return it.title;
+}
+
 // Recent items that hit the stack, most urgent first: [{kind, view, it, m, date, key}]
-export function stackHits(data, mine, done = {}, since = { kev: 30, critical: 14, upd: 30, ghsa: 30, mal: 14, kisa: 30, rss: 30 }) {
+export function stackHits(data, mine, done = {}, since = { kev: 30, critical: 14, upd: 30, ghsa: 30, mal: 14, kisa: 30, rss: 30, intel: 14 }) {
   const out = [];
   const add = (kind, view, arr, dateOf, keyOf, rank) => arr.forEach((it) => {
     const d = dateOf(it);
@@ -70,7 +82,9 @@ export function stackHits(data, mine, done = {}, since = { kev: 30, critical: 14
   add("ghsa", "pkg", data.pkg.ghsa || [], (x) => x.pub, (x) => "pkg:" + x.id, (x) => (x.kev ? 8 : x.sev === "C" ? 5 : 3));
   add("upd", "upd", data.updates, (x) => x.date, (x) => x.gid, (x) => (x.kev.length ? 8 : x.maxScore >= 9 ? 4 : 2));
   add("kisa", "domestic", data.kisa, (x) => x.date, (x) => "kisa:" + x.ntt, () => 3);
-  add("rss", "domestic", data.rss.items, (x) => x.date, (x) => "rss:" + x.feed + ":" + x.id, () => 1);
+  const grp = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f.group || "knvd"]));
+  add("rss", "domestic", data.rss.items.filter((x) => grp[x.feed] !== "intel"), (x) => x.date, (x) => "rss:" + x.feed + ":" + x.id, () => 1);
+  add("intel", "intel", data.rss.items.filter((x) => grp[x.feed] === "intel"), (x) => x.date, (x) => "rss:" + x.feed + ":" + x.id, () => 1);
   return out.sort((a, b) => b.rank - a.rank || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 

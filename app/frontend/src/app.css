@@ -510,3 +510,4 @@ button.score[aria-expanded="true"]{box-shadow:inset 0 0 0 2px currentColor}
 .scan-sum.none{background:var(--s2);color:var(--ink)}
 .scan-add{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .scan-sum .scan-add .btn{margin-left:0}
+.v-why{font-size:12.5px;color:var(--hero-muted)}

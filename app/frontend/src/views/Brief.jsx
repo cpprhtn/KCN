@@ -8,12 +8,15 @@ import { MineCard } from "../components/Stack.jsx";
 import { stackHits, stackSize } from "../lib/stack.js";
 import { slotLabel, SummaryBody } from "./AiHistory.jsx";
 import { groupOf, leadOf, rssText } from "./Knvd.jsx";
+import { domesticItems } from "../lib/domestic.js";
 
 export default function Brief() {
   const { data, ready, done, mode } = useApp();
   const v = useMemo(() => (ready ? computeVerdict(data, done) : null), [data, ready, done]);
+  // the same call without the 확인함 filter: checking an item must not make it reappear in the AI card or timeline
+  const vAll = useMemo(() => (ready ? computeVerdict(data, {}) : null), [data, ready]);
   // ids/keys already in the verdict: the AI card and the timeline point back to it instead of repeating them
-  const covered = useMemo(() => new Set(v ? v.all.flatMap((r) => (r.kind === "kisa" ? r.it.keys : [r.it.id])) : []), [v]);
+  const covered = useMemo(() => new Set(vAll ? vAll.all.flatMap((r) => (r.kind === "kisa" ? r.it.keys : [r.it.id])) : []), [vAll]);
   const week = (
     <div className="panel brief" key="week">
       <div className="brief-top"><h2>이번 주 새로 생긴 것</h2><span className="muted small">최근 7일 기록. 위 판정에 나온 항목은 줄여서 보여 줍니다.</span></div>
@@ -29,7 +32,7 @@ export default function Brief() {
         <MineCard />
         <AiCard devFirst covered={covered} />
         <DevPackages />
-        <Verdict v={v} />
+        <Verdict v={v} vAll={vAll} />
         {week}
         <div className="next">
           <a className="next-card" href="#pkg"><span className="muted small">목록 보기</span><span className="next-t">패키지 전체 <Icon name="arrow" /></span></a>
@@ -41,7 +44,7 @@ export default function Brief() {
   return (
     <section id="v-brief">
       <div className="page-head"><h1>오늘</h1><p>실제 공격에 쓰이고 있는 것과 바로 위험한 것부터 보여 줍니다.</p></div>
-      <Verdict v={v} />
+      <Verdict v={v} vAll={vAll} />
       <MineCard />
       <AiCard covered={covered} />
       {week}
@@ -111,7 +114,7 @@ function VDone({ it, kind }) {
   );
 }
 
-function VRow({ pill, pillText, it, kind }) {
+function VRow({ pill, pillText, it, kind, why }) {
   const { data } = useApp();
   let body;
   if (kind === "kisa") {
@@ -146,10 +149,15 @@ function VRow({ pill, pillText, it, kind }) {
       <ItemAction it={it} />
     </>;
   }
-  return <li><span className={"pill " + pill}>{pillText}</span><div className="v-body">{body}<VDone it={it} kind={kind} /></div></li>;
+  return (
+    <li>
+      <span className={"pill " + pill}>{pillText}</span>
+      <div className="v-body">{body}{why && <div className="v-why">근거: {why}</div>}<VDone it={it} kind={kind} /></div>
+    </li>
+  );
 }
 
-function Verdict({ v }) {
+function Verdict({ v, vAll }) {
   const { data, ready, loadMsg, done, summary, stack, mine, mode } = useApp();
   const [flashMsg, flash] = useFlash();
   const [fallback, setFallback] = useState(null);
@@ -157,7 +165,8 @@ function Verdict({ v }) {
   const onCopy = () => {
     const hits = stackSize(stack) ? stackHits(data, mine, done) : [];
     const sm = summary && summary.status === "ok" ? summary : null;
-    const text = v ? reportText(data, v, { summary: sm, hits, mode }) : ""; if (!text) return;
+    // the report covers the whole day, checked items included (marked), so reviewing first does not empty it
+    const text = vAll ? reportText(data, vAll, { summary: sm, hits, mode, done }) : ""; if (!text) return;
     const fb = () => { setFallback(text); flash("아래에서 복사하세요"); };
     copyText(text).then(() => { setFallback(null); flash("복사했습니다"); }, fb);
   };
@@ -243,7 +252,7 @@ function PocLines({ pocs }) {
   );
 }
 
-function TimelineDay({ i, covered }) {
+function TimelineDay({ i, covered, domestic }) {
   const { data } = useApp();
   const d = daysAgo(i), lab = dayLabel(d);
   const evs = (data.changes.find((x) => x.date === d) || {}).items || [];
@@ -263,16 +272,22 @@ function TimelineDay({ i, covered }) {
     rows.push(<li key={"ev" + j}><span className={"tag2 " + m[1]}>{m[0]}</span><CveLink id={e.id} /><span className="prod">{prodOf(e)}</span></li>);
   });
   if (pocs.length) rows.push(<PocLines key="pocs" pocs={pocs} />);
-  data.kisa.filter((k) => k.date === d && !seen("kisa:" + k.ntt)).forEach((k) => {
-    const rel = kisaRelated(data, k);
-    rows.push(<li key={"kisa" + k.ntt}><span className="tag2 kisa">KISA</span><ExtLink href={k.url}>{k.title}</ExtLink>{rel.kev.length > 0 && <Badge cls="kev">같은 벤더 KEV {rel.kev.length}건</Badge>}</li>);
+  // domestic notices: KISA and KNVD copies of one notice are a single row (lib/domestic.js)
+  const today = domestic.filter((n) => n.date === d);
+  const domDay = today.filter((n) => !n.keys.some((k) => covered.has(k)));
+  inVerdict += today.length - domDay.length;
+  domDay.slice(0, 6).forEach((n) => {
+    const rel = kisaRelated(data, n);
+    rows.push(
+      <li key={"dom" + n.key}>
+        <span className="tag2 kisa">{n.srcs.includes("kisa") ? "KISA" : "KNVD"}</span>
+        <ExtLink href={n.link}>{n.title}</ExtLink>
+        {n.cvss != null && <Badge cls="plain">CVSS {n.cvss}</Badge>}
+        {rel.kev.length > 0 && <Badge cls="kev">같은 벤더·CVE KEV {rel.kev.length}건</Badge>}
+      </li>
+    );
   });
-  const knvdDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "knvd" && !seen("rss:" + r.feed + ":" + r.id));
-  knvdDay.slice(0, 6).forEach((r) => {
-    const tx = rssText(data, r);
-    rows.push(<li key={"rss" + r.feed + r.id}><span className="tag2 kisa">KNVD</span><ExtLink href={r.link}>{tx.title}</ExtLink>{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
-  });
-  if (knvdDay.length > 6) rows.push(<li key="rssmore"><span className="tag2">KNVD</span><a className="muted" href="#domestic">그 외 {knvdDay.length - 6}건</a></li>);
+  if (domDay.length > 6) rows.push(<li key="dommore"><span className="tag2">국내</span><a className="muted" href="#domestic">그 외 {domDay.length - 6}건</a></li>);
   // global intel: only entries that touch a KEV CVE or score 9+, the rest stay in the 해외 소식 tab
   const kevSet = new Set(data.kev.map((k) => k.id));
   const intelDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "intel");
@@ -319,14 +334,15 @@ function TimelineDay({ i, covered }) {
 
 // Today is open; the six days before fold into one "지난 6일" section.
 function Timeline({ covered }) {
-  const { ready, loadMsg } = useApp();
+  const { data, ready, loadMsg } = useApp();
+  const domestic = useMemo(() => (ready ? domesticItems(data) : []), [data, ready]);
   if (!ready) return <div className="tl"><p className="muted">{loadMsg}</p></div>;
   return (
     <div className="tl">
-      <TimelineDay i={0} covered={covered} />
+      <TimelineDay i={0} covered={covered} domestic={domestic} />
       <details className="tl-older">
         <summary>지난 6일 보기</summary>
-        {[1, 2, 3, 4, 5, 6].map((i) => <TimelineDay key={i} i={i} covered={covered} />)}
+        {[1, 2, 3, 4, 5, 6].map((i) => <TimelineDay key={i} i={i} covered={covered} domestic={domestic} />)}
       </details>
     </div>
   );
