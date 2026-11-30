@@ -3,15 +3,16 @@ import { useApp } from "../lib/AppContext.jsx";
 import { PAGE } from "../lib/list.js";
 import { copyText, fmt, koOf, mmdd, uniq } from "../lib/util.js";
 import { Badge, CveLink, DoneBox, ExtLink, FilterSection, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
+import { MineBadge, StackToggle } from "../components/Stack.jsx";
 
 const KINDS = [["adv", "취약점 (High·Critical)"], ["mal", "악성 패키지"]];
 const SEVS = [["all", "High+Critical"], ["C", "Critical만"]];
 
 // Upgrade command per ecosystem; names and versions are validated before they reach a shell line.
-function pkgCmds(p) {
+export function pkgCmds(p, max = 2) {
   const out = [], n = p.n;
   if (!/^[@A-Za-z0-9._/-]{1,120}$/.test(n)) return out;
-  (p.fix || []).slice(0, 2).forEach((f) => {
+  (p.fix || []).slice(0, max).forEach((f) => {
     if (!/^[0-9][0-9A-Za-z.+_-]{0,40}$/.test(f)) return;
     const c = {
       npm: "npm i " + n + "@" + f,
@@ -30,7 +31,7 @@ const pkgTerm = (it) => (it.p ? it.p.map((x) => x.n) : [it.n]).join(" ").toLower
 const byPub = (a, b) => (a.pub < b.pub ? 1 : a.pub > b.pub ? -1 : 0);
 
 export default function Packages() {
-  const { data, ready, loadMsg, pkg, setPkg } = useApp();
+  const { data, ready, loadMsg, pkg, setPkg, mine, stackOnly } = useApp();
   const set = (patch) => setPkg((s) => ({ ...s, ...patch, shown: PAGE }));
   const adv = pkg.kind === "adv";
   const src = adv ? data.pkg.ghsa : data.pkg.mal;
@@ -47,10 +48,11 @@ export default function Packages() {
       if (adv && pkg.sev === "C" && it.sev !== "C") return false;
       if (pkg.eco && (adv ? it.p.every((x) => x.e !== pkg.eco) : it.e !== pkg.eco)) return false;
       if (q && !pkgTerm(it).includes(q) && !(it.s || "").toLowerCase().includes(q) && !(it.cve || it.id).toLowerCase().includes(q)) return false;
+      if (stackOnly && !mine(it, adv ? "ghsa" : "mal")) return false;
       return true;
     });
     return adv ? a.sort((x, y) => ((y.kev ? 1 : 0) - (x.kev ? 1 : 0)) || ((y.sev === "C" ? 1 : 0) - (x.sev === "C" ? 1 : 0)) || byPub(x, y)) : a.sort(byPub);
-  }, [src, adv, pkg.sev, pkg.eco, pkg.q]);
+  }, [src, adv, pkg.sev, pkg.eco, pkg.q, stackOnly, mine]);
 
   return (
     <FilterSection id="v-pkg" summary={[labelOf(KINDS, pkg.kind), adv ? labelOf(SEVS, pkg.sev) : null].filter(Boolean)}>
@@ -68,8 +70,9 @@ export default function Packages() {
             <button key={e} className="fchip" type="button" aria-pressed={pkg.eco === e} onClick={() => set({ eco: pkg.eco === e ? "" : e })}>{e + " " + ecoCount[e]}</button>
           ))}
         </div>
-        <div className="small muted">
-          {ready && (adv ? "GitHub 검수 보안 권고 중 High·Critical, 최근 " + (data.pkg.ghsaDays || 30) + "일" : "OpenSSF 악성 패키지 DB, 최근 " + (data.pkg.malDays || 14) + "일") + " · " + fmt(arr.length) + "건"}
+        <div className="listhead">
+          <span className="small muted">{ready && (adv ? "GitHub 검수 보안 권고 중 High·Critical, 최근 " + (data.pkg.ghsaDays || 30) + "일" : "OpenSSF 악성 패키지 DB, 최근 " + (data.pkg.malDays || 14) + "일") + " · " + fmt(arr.length) + "건"}</span>
+          <span className="flt"><StackToggle /><a className="btn ghost sm" href="#scan">내 프로젝트 검사</a></span>
         </div>
         <ul className="list">
           {!ready && <li className="empty">{loadMsg}</li>}
@@ -88,7 +91,7 @@ export default function Packages() {
   );
 }
 
-function CmdCopy({ cmd }) {
+export function CmdCopy({ cmd }) {
   const [msg, flash] = useFlash();
   return (
     <span className="cmdw">
@@ -120,6 +123,7 @@ function PkgItem({ it, adv }) {
         </div>
         {adv && (ko || it.s) && <div className="desc" title={ko && it.s ? it.s : undefined}>{ko || it.s}</div>}
         <div className="badges">
+          <MineBadge it={it} kind={adv ? "ghsa" : "mal"} />
           {adv ? <>
             {it.kev && <Badge cls="kev">실제 악용 (KEV)</Badge>}
             {uniq(it.p.map((x) => x.e)).map((e) => <Badge key={e} cls="plain">{e}</Badge>)}

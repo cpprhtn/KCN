@@ -1,40 +1,54 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { LS, lsMigrated } from "./util.js";
 import { initialListState, PAGE } from "./list.js";
+import { EMPTY_STACK, stackMatcher } from "./stack.js";
 import { useData } from "./useData.js";
 
-export const VIEWS = ["brief", "ai", "kev", "knvd", "intel", "upd", "pkg", "kisa", "critical", "insights", "sources", "routine"];
+export const VIEWS = ["brief", "ai", "kev", "knvd", "intel", "upd", "pkg", "kisa", "critical", "insights", "sources", "routine", "scan", "search", "cve"];
 export const REF_VIEWS = ["sources", "routine", "insights"];
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
-const viewFromHash = () => { const v = location.hash.slice(1); return VIEWS.includes(v) ? v : "brief"; };
+// "#cve/CVE-2026-1234" -> ["cve", "CVE-2026-1234"]
+function parseHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const i = h.indexOf("/");
+  const v = i < 0 ? h : h.slice(0, i), p = i < 0 ? "" : h.slice(i + 1);
+  return VIEWS.includes(v) ? [v, p] : ["brief", ""];
+}
+const hashOf = (v, p) => "#" + v + (p ? "/" + encodeURIComponent(p) : "");
 
 export function AppProvider({ children }) {
   const { data, loadMsg, summary } = useData();
-  const [view, setViewState] = useState(viewFromHash);
+  const [[view, param], setRoute] = useState(parseHash);
   const [done, setDone] = useState(() => lsMigrated("kcn.done", "radar.done", {}));
+  const [stack, setStackState] = useState(() => ({ ...EMPTY_STACK, ...LS.get("kcn.stack", {}) }));
+  const [stackOnly, setStackOnly] = useState(false);
 
   // Per-view filter state lives here so it survives switching tabs.
   const [list, setList] = useState({ ...initialListState, shown: PAGE });
   const [upd, setUpd] = useState({ range: 30, sev: "all", shown: 30 });
   const [kisa, setKisa] = useState({ range: 30 });
   const [pkg, setPkg] = useState({ kind: "adv", sev: "all", eco: "", q: "", shown: PAGE });
+  const [query, setQuery] = useState("");
 
-  const setView = useCallback((v, push = true) => {
-    if (!VIEWS.includes(v)) v = "brief";
-    setViewState(v);
+  // push=true adds a history entry so the back button returns to the previous screen.
+  const setView = useCallback((v, push = true, p = "") => {
+    if (!VIEWS.includes(v)) { v = "brief"; p = ""; }
+    setRoute([v, p]);
     setList((s) => ({ ...s, shown: PAGE }));
-    if (push && location.hash !== "#" + v) {
-      try { history.replaceState(null, "", "#" + v); } catch { location.hash = v; }
+    const h = hashOf(v, p);
+    if (push && location.hash !== h) {
+      try { history.pushState(null, "", h); } catch { location.hash = h.slice(1); }
     }
   }, []);
 
   useEffect(() => {
-    const onHash = () => setView(location.hash.slice(1), false);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const on = () => { const [v, p] = parseHash(); setView(v, false, p); };
+    window.addEventListener("hashchange", on);
+    window.addEventListener("popstate", on);
+    return () => { window.removeEventListener("hashchange", on); window.removeEventListener("popstate", on); };
   }, [setView]);
 
   const toggleDone = useCallback((id, on) => {
@@ -46,11 +60,21 @@ export function AppProvider({ children }) {
     });
   }, []);
 
+  const setStack = useCallback((f) => {
+    setStackState((s) => {
+      const n = typeof f === "function" ? f(s) : f;
+      LS.set("kcn.stack", n);
+      return n;
+    });
+  }, []);
+  const mine = useMemo(() => stackMatcher(stack), [stack]);
+
   const value = useMemo(() => ({
     data, loadMsg, summary, ready: !!data.meta,
-    view, setView, done, toggleDone,
-    list, setList, upd, setUpd, kisa, setKisa, pkg, setPkg,
-  }), [data, loadMsg, summary, view, setView, done, toggleDone, list, upd, kisa, pkg]);
+    view, param, setView, done, toggleDone,
+    stack, setStack, mine, stackOnly, setStackOnly,
+    list, setList, upd, setUpd, kisa, setKisa, pkg, setPkg, query, setQuery,
+  }), [data, loadMsg, summary, view, param, setView, done, toggleDone, stack, setStack, mine, stackOnly, list, upd, kisa, pkg, query]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

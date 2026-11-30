@@ -4,6 +4,7 @@ import { computeVerdict, reportText } from "../lib/verdict.js";
 import { copyText, daysAgo, dayLabel, enName, groupText, hasSig, isRce, kisaRelated, koOf } from "../lib/util.js";
 import { Icon } from "../components/Icon.jsx";
 import { Badge, CveLink, ExtLink, GroupAction, ItemAction, useFlash } from "../components/common.jsx";
+import { MineCard } from "../components/Stack.jsx";
 import { slotLabel, SummaryBody } from "./AiHistory.jsx";
 import { groupOf, rssText } from "./Knvd.jsx";
 
@@ -12,6 +13,7 @@ export default function Brief() {
     <section id="v-brief">
       <div className="page-head"><h1>오늘</h1><p>실제 공격에 쓰이고 있는 것과 바로 위험한 것부터 보여 줍니다.</p></div>
       <Verdict />
+      <MineCard />
       <AiCard />
       <div className="panel brief">
         <div className="brief-top"><h2>이번 주 새로 생긴 것</h2><span className="muted small">최근 7일, 날짜별로 새로 나온 것만 모았습니다.</span></div>

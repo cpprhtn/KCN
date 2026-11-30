@@ -3,6 +3,7 @@ import { useApp } from "../lib/AppContext.jsx";
 import { downloadCsv, filtered, FILTERS, inRange, PAGE, RANGES } from "../lib/list.js";
 import { cweName, enLead, fmt, isPoc, isRce, koOf, lagText } from "../lib/util.js";
 import { Badge, DoneBox, ExtLink, FilterSection, ItemAction, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
+import { MineBadge, StackToggle } from "../components/Stack.jsx";
 
 const SORTS = [["risk", "위험 신호순"], ["new", "최신순"]];
 const TEXT = {
@@ -17,7 +18,7 @@ const TEXT = {
 };
 
 export default function ListView({ kind }) {
-  const { data, ready, loadMsg, done, list, setList } = useApp();
+  const { data, ready, loadMsg, done, list, setList, mine, stackOnly } = useApp();
   const [qInput, setQInput] = useState(list.q);
   const [csvMsg, flashCsv] = useFlash();
 
@@ -30,7 +31,11 @@ export default function ListView({ kind }) {
     return () => clearTimeout(t);
   }, [qInput]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const arr = useMemo(() => (ready ? filtered(data, list, done, kind) : []), [data, ready, list, done, kind]);
+  const arr = useMemo(() => {
+    if (!ready) return [];
+    const a = filtered(data, list, done, kind);
+    return stackOnly ? a.filter((it) => mine(it, kind)) : a;
+  }, [data, ready, list, done, kind, stackOnly, mine]);
   const total = useMemo(() => (ready ? inRange(data, kind, list.range[kind]).length : 0), [data, ready, kind, list.range]);
 
   const fkey = kind === "kev" ? "kf" : "cf";
@@ -57,6 +62,7 @@ export default function ListView({ kind }) {
         <div className="listhead">
           <span className="small muted">{ready ? "최근 " + list.range[kind] + "일 " + fmt(total) + "건 중 " + fmt(arr.length) + "건 표시" : ""}</span>
           <span className="flt">
+            <StackToggle />
             <label className="tog"><input type="checkbox" checked={list.hideDone} onChange={(e) => setList((s) => ({ ...s, hideDone: e.target.checked }))} /> 확인한 항목 숨기기</label>
             <button className="btn ghost sm" type="button" disabled={!arr.length} onClick={() => { downloadCsv(kind, arr); flashCsv("저장함", 2000); }}>{csvMsg || "CSV 내보내기"}</button>
           </span>
@@ -85,7 +91,7 @@ const REF_LINKS = [
 ];
 
 function Item({ it, kind }) {
-  const { data, done } = useApp();
+  const { data, done, mine } = useApp();
   const kev = kind === "kev";
   const ko = koOf(data, it.id), en = enLead(it);
   const lt = lagText(it.lagDays);
@@ -126,7 +132,7 @@ function Item({ it, kind }) {
           <span className="date">{kev ? "등재 " + it.added : "공개 " + it.published}</span>
         </div>
         <p className={ko ? "ko" : "ko-en"} title={ko && en ? en : undefined}>{ko || en}</p>
-        {badges.length > 0 && <div className="badges">{badges}</div>}
+        {(badges.length > 0 || mine(it, kind)) && <div className="badges"><MineBadge it={it} kind={kind} />{badges}</div>}
         <ItemAction it={it} />
         <div className="foot item-foot">
           <details className="orig">

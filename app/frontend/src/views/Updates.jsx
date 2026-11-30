@@ -2,21 +2,23 @@ import { useMemo } from "react";
 import { useApp } from "../lib/AppContext.jsx";
 import { daysAgo, groupText, isRce, koOf } from "../lib/util.js";
 import { Badge, CveLink, DoneBox, FilterSection, GroupAction, labelOf, PageHead, Seg } from "../components/common.jsx";
+import { MineBadge, StackToggle } from "../components/Stack.jsx";
 
 const RANGE = [[7, "7일"], [30, "30일"], [90, "90일"]];
 const SEV = [["all", "7.0 이상 전부"], ["urgent", "급한 것만"]];
 const STEP = 30;
 
 export default function Updates() {
-  const { data, ready, loadMsg, done, upd, setUpd } = useApp();
+  const { data, ready, loadMsg, done, upd, setUpd, mine, stackOnly } = useApp();
   const set = (patch) => setUpd((s) => ({ ...s, ...patch, shown: STEP }));
   const arr = useMemo(() => {
     if (!ready) return [];
     const from = daysAgo(upd.range);
     return data.updates
       .filter((g) => g.date >= from && (upd.sev !== "urgent" || g.kev.length || (g.maxScore >= 9 && g.nRemote) || g.exploited.length))
+      .filter((g) => !stackOnly || mine(g, "upd"))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.maxScore - a.maxScore));
-  }, [data, ready, upd.range, upd.sev]);
+  }, [data, ready, upd.range, upd.sev, stackOnly, mine]);
 
   return (
     <FilterSection id="v-upd" summary={[labelOf(RANGE, upd.range), labelOf(SEV, upd.sev)]}>
@@ -27,6 +29,7 @@ export default function Updates() {
           <Seg label="기간" opts={RANGE} value={upd.range} onPick={(v) => set({ range: v })} />
           <Seg label="심각도" opts={SEV} value={upd.sev} onPick={(v) => set({ sev: v })} />
           <span className="small muted" id="updCount">{ready ? "최근 " + upd.range + "일 " + arr.length + "개 업데이트 묶음" : ""}</span>
+          <StackToggle />
         </div>
         <ul className="list">
           {!ready && <li className="empty">{loadMsg}</li>}
@@ -59,6 +62,7 @@ function Group({ g, done }) {
         </div>
         <div className={gt.ko ? "ko" : "ko-en"}>{gt.t}</div>
         <div className="badges">
+          <MineBadge it={g} kind="upd" />
           {g.kev.length > 0 ? <Badge cls="rw">실제 악용 {g.kev.length}건</Badge>
             : g.exploited.length > 0 ? <Badge cls="poc">PoC 공개 {g.exploited.length}건</Badge> : null}
           <Badge cls="plain">CVE {g.count || g.cves.length}건</Badge>

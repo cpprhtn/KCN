@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useApp } from "../lib/AppContext.jsx";
 import { fmt, koOf, mmdd } from "../lib/util.js";
 import { Badge, CveLink, DoneBox, ExtLink, FilterSection, labelOf, PageHead, Seg } from "../components/common.jsx";
+import { MineBadge, StackToggle } from "../components/Stack.jsx";
 
 const STEP = 30;
 
@@ -105,6 +106,7 @@ export function KnvdItem({ it }) {
         </div>
         {tx.lead && <p className={it.lang === "en" && !tx.mt ? "ko-en" : "ko"} title={tx.orig}>{tx.lead}</p>}
         <div className="badges">
+          <MineBadge it={it} kind="rss" />
           <Badge cls="plain">{feedLabel}</Badge>
           {intel && KIND[meta.kind] && <Badge cls={meta.kind === "exploit" ? "poc" : "plain"}>{KIND[meta.kind]}</Badge>}
           {it.sev && <Badge cls={it.cvss >= 9 ? "rw" : "plain"}>{it.sev}</Badge>}
@@ -151,7 +153,7 @@ const GROUP = {
 
 export function FeedView({ group }) {
   const g = GROUP[group];
-  const { data, ready, loadMsg } = useApp();
+  const { data, ready, loadMsg, mine, stackOnly } = useApp();
   const [feed, setFeed] = useState("all");
   const [kind, setKind] = useState("all");
   const [cveOnly, setCveOnly] = useState(false);
@@ -175,7 +177,7 @@ export function FeedView({ group }) {
     return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   }, [data.rss.items, older.items, names]);
   const arr = all.filter((it) => (feed === "all" || it.feed === feed) && (kind === "all" || kindOf[it.feed] === kind)
-    && (!cveOnly || it.cves.length > 0) && matches(data, it, qq));
+    && (!cveOnly || it.cves.length > 0) && (!stackOnly || mine(it, "rss")) && matches(data, it, qq));
 
   const reset = (fn) => { fn(); setShown(STEP); setOlder({ items: [], more: true, busy: false, err: "" }); };
 
@@ -205,6 +207,7 @@ export function FeedView({ group }) {
           <Seg label="피드" opts={opts} value={feed} onPick={(v) => reset(() => setFeed(v))} />
           {g.kindSeg && <Seg label="CVE" opts={[[false, "모든 글"], [true, "CVE 있는 글만"]]} value={cveOnly} onPick={(v) => reset(() => setCveOnly(v))} />}
           <input type="search" placeholder="제목, 본문, CVE 검색" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />
+          <StackToggle />
         </div>
         <div className="small muted">
           {feeds.map((f, i) => (

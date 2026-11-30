@@ -246,6 +246,53 @@ def git(args, cwd=None, timeout=600, inp=None):
     return r.stdout
 
 
+def ghsa_pkgs(a):
+    """Packages of one GHSA/OSV advisory: [{e, n, fix:[...], r:[[introduced, fixed, last_affected], ...]}].
+    r keeps the affected ranges so the browser can tell whether a given installed version is hit."""
+    pk, seen = [], set()
+    for af in a.get("affected") or []:
+        pp = af.get("package") or {}
+        e, n = clean(pp.get("ecosystem"), 24), clean(pp.get("name"), 120)
+        if not e or not n or (e, n) in seen:
+            continue
+        seen.add((e, n))
+        fx, rr = [], []
+        for rg in af.get("ranges") or []:
+            if (rg.get("type") or "").upper() == "GIT":
+                continue
+            cur = None
+            for ev in rg.get("events") or []:
+                if "introduced" in ev:
+                    cur = [clean(ev["introduced"], 40) or "0", None, None]
+                    rr.append(cur)
+                elif cur is not None and ev.get("fixed"):
+                    cur[1] = clean(ev["fixed"], 40)
+                    fx.append(cur[1])
+                    cur = None
+                elif cur is not None and ev.get("last_affected"):
+                    cur[2] = clean(ev["last_affected"], 40)
+                    cur = None
+                elif ev.get("fixed"):
+                    fx.append(clean(ev["fixed"], 40))
+        pk.append({"e": e, "n": n, "fix": fx[:4], "r": rr[:4]})
+    return pk
+
+
+def mal_item(a):
+    """One OpenSSF malicious-package record -> compact item, or None. v: affected versions ([] = every version)."""
+    mid = a.get("id", "")
+    if not MAL_RE.match(mid) or a.get("withdrawn"):
+        return None
+    af = (a.get("affected") or [{}])[0]
+    pp = af.get("package") or {}
+    e, n = clean(pp.get("ecosystem"), 24), clean(pp.get("name"), 120)
+    if not e or not n:
+        return None
+    g = [x for x in (a.get("aliases") or []) if GHSA_RE.match(str(x))]
+    vs = [clean(v, 40) for v in (af.get("versions") or [])][:20]
+    return {"id": mid, "e": e, "n": n, "pub": str(a.get("published", ""))[:10], "g": g[0] if g else "", "v": vs}
+
+
 def fetch_ghsa(work, today, kev_ids):
     d = os.path.join(work, "ghsa")
     shutil.rmtree(d, ignore_errors=True)
@@ -274,19 +321,7 @@ def fetch_ghsa(work, today, kev_ids):
                 pub = str(a.get("published", ""))[:10]
                 if sv not in ("CRITICAL", "HIGH") or pub < cut_s:
                     continue
-                pk, seen = [], set()
-                for af in a.get("affected") or []:
-                    pp = af.get("package") or {}
-                    e, n = clean(pp.get("ecosystem"), 24), clean(pp.get("name"), 120)
-                    if not e or not n or (e, n) in seen:
-                        continue
-                    seen.add((e, n))
-                    fx = []
-                    for rg in af.get("ranges") or []:
-                        for ev in rg.get("events") or []:
-                            if ev.get("fixed"):
-                                fx.append(clean(ev["fixed"], 40))
-                    pk.append({"e": e, "n": n, "fix": fx[:2]})
+                pk = ghsa_pkgs(a)
                 if not pk:
                     continue
                 cves = [x for x in (a.get("aliases") or []) if re.match(r"^CVE-\d{4}-\d{4,}$", str(x))]
@@ -317,16 +352,10 @@ def fetch_mal(work, today):
                 a = json.load(fh)
         except Exception:
             continue
-        mid = a.get("id", "")
-        pub = str(a.get("published", ""))[:10]
-        if not MAL_RE.match(mid) or a.get("withdrawn") or pub < since:
+        it = mal_item(a)
+        if not it or it["pub"] < since:
             continue
-        pp = ((a.get("affected") or [{}])[0].get("package")) or {}
-        e, n = clean(pp.get("ecosystem"), 24), clean(pp.get("name"), 120)
-        if not e or not n:
-            continue
-        g = [x for x in (a.get("aliases") or []) if GHSA_RE.match(str(x))]
-        out.append({"id": mid, "e": e, "n": n, "pub": pub, "g": g[0] if g else ""})
+        out.append(it)
     out.sort(key=lambda x: (x["pub"], x["id"]), reverse=True)
     shutil.rmtree(d, ignore_errors=True)
     return out[:2500]

@@ -13,6 +13,7 @@ import Kisa from "./views/Kisa.jsx";
 import Insights from "./views/Insights.jsx";
 import Sources from "./views/Sources.jsx";
 import Routine from "./views/Routine.jsx";
+import Scan from "./views/Scan.jsx";
 
 export default function App() {
   return (
@@ -88,6 +89,7 @@ const TABS = [
   ["intel", "globe", "해외 소식"],
   ["upd", "update", "제품 업데이트"],
   ["pkg", "box", "패키지"],
+  ["scan", "search", "내 프로젝트 검사"],
   ["kisa", "flag", "KISA 권고"],
   ["critical", "shield", "고위험 신규"],
   ["ai", "spark", "AI 요약 기록"],
@@ -189,6 +191,7 @@ function Main() {
       {view === "insights" && <Insights />}
       {view === "sources" && <Sources />}
       {view === "routine" && <Routine />}
+      {view === "scan" && <Scan />}
 
       <p className="muted small">서버에서 정해진 일정에 자동 갱신됩니다(CVE·KEV 매일, KNVD RSS 30분마다, 해외 소식 1시간마다, AI 요약 7시·12시·19시). 한국어 설명은 LibreTranslate 기계 번역이라 어색할 수 있으니 원문(영문)과 벤더 공지를 함께 확인하세요. 데이터: CISA KEV(GitHub 공식 미러), CVE List V5(CVEProject/cvelistV5), CISA Vulnrichment(SSVC), KISA KNVD·보호나라, 해외 정부·CERT·제조사 PSIRT·익스플로잇·보안 뉴스 RSS, FIRST EPSS. CVSS는 CNA 점수를 우선하고, 없으면 CISA ADP 점수를 씁니다. "경계 장비"는 벤더·제품명 기반 추정입니다. 조치 판단은 벤더 공지로 최종 확인하세요.</p>
       <footer className="site-foot">

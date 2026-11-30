@@ -418,3 +418,25 @@ pre{background:var(--hero);color:var(--hero-ink);border-radius:var(--r-m);paddin
 .ai-hist .ai-sum{flex-basis:100%;font-weight:600;line-height:1.45}
 .ai-hist[open] .ai-sum{display:none}
 .ai-note a{color:var(--link)}
+
+/* ---------- 내 스택 · 내 프로젝트 검사 */
+.watch{display:flex;flex-direction:column;gap:12px}
+.watch-h{display:flex;flex-direction:column;gap:4px}
+.watch-h h2{font-size:16px;font-weight:600}
+.watch .addrow input[type=text]{flex:1 1 240px}
+.b.exploit{background:var(--crit-bg);color:var(--crit)}
+.b.info{background:var(--s2);color:var(--muted)}
+.score.info{background:var(--s2);color:var(--muted)}
+.drop{display:flex;flex-direction:column;gap:10px;outline:2px dashed transparent;outline-offset:-6px}
+.drop.on{outline-color:var(--primary)}
+.drop-h{display:flex;flex-direction:column;gap:2px}
+textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12.5px;resize:vertical}
+.scan-res{display:flex;flex-direction:column;gap:12px}
+.scan-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;border-radius:var(--r-l);padding:14px 18px}
+.scan-sum b{flex-basis:100%;font-size:16px}
+.scan-sum .btn{margin-left:auto}
+.scan-sum.bad{background:var(--crit-bg);color:var(--crit)}
+.scan-sum.warn{background:var(--exploit-bg);color:var(--exploit)}
+.scan-sum.ok{background:var(--ok-bg);color:var(--ok)}
+.mine-card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.mine-card li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px}
