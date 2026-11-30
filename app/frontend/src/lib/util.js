@@ -55,12 +55,31 @@ export const enName = (it) => (it.name || it.summary || "").replace(KERNEL, "").
 
 export function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "공지"; } }
 
-export function fixText(fx) {
-  return (fx || []).slice(0, 3).map((f) => {
+export function fixText(fx, max = 3) {
+  const all = fx || [];
+  const s = all.slice(0, max).map((f) => {
     const p = f.p ? f.p + " " : "";
     return f.lt ? p + f.lt + " 이상으로" : p + f.le + " 이하 영향";
   }).join(" · ");
+  return s && all.length > max ? s + " 외 " + (all.length - max) + "개" : s;
 }
+
+// One line per affected range, for the CVE page: "제품 1.2.0 ~ 1.4.2 미만 영향 → 1.4.2 이상으로"
+export const fixLines = (fx) => (fx || []).map((f) => {
+  const p = f.p ? f.p + " " : "";
+  const from = f.from ? f.from + " ~ " : "";
+  return f.lt ? p + from + f.lt + " 미만 영향 → " + f.lt + " 이상으로 업데이트" : p + from + f.le + " 이하 영향";
+});
+
+export const REF_LINKS = [
+  ["https://www.cve.org/CVERecord?id=", "CVE 레코드"],
+  ["https://nvd.nist.gov/vuln/detail/", "NVD"],
+  ["https://api.first.org/data/v1/epss?cve=", "EPSS 원본"],
+  ["https://osv.dev/vulnerability/", "OSV"],
+  ["https://euvd.enisa.europa.eu/search?text=", "EUVD"],
+  ["https://github.com/search?type=code&q=", "GitHub PoC 검색"],
+];
+export const cveHref = (id) => "#cve/" + encodeURIComponent(id);
 
 export const koOf = (data, id) => { const k = data.ko[id]; return k && k.t ? k.t : ""; };
 

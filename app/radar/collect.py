@@ -27,7 +27,7 @@ import zipfile
 
 from psycopg.types.json import Jsonb
 
-from . import config, db, kisa as kisa_mod, translate
+from . import config, db, epss as epss_mod, kisa as kisa_mod, translate
 
 log = logging.getLogger("radar.collect")
 
@@ -180,7 +180,7 @@ def ver_ok(s):
 
 
 def fix_from_record(cna):
-    """Affected-version summary: list of {p?, from?, lt|le} (max 4)."""
+    """Affected-version summary: list of {p?, from?, lt|le} (max 8; lists show 3, the CVE page shows all)."""
     aff = [a for a in (cna.get("affected", []) or []) if a.get("versions")]
     multi = len({a.get("product") for a in aff}) > 1
     out = []
@@ -203,7 +203,7 @@ def fix_from_record(cna):
                 e["p"] = (a.get("product") or "")[:50]
             if e not in out:
                 out.append(e)
-            if len(out) >= 4:
+            if len(out) >= 8:
                 return out
     return out
 
@@ -790,7 +790,7 @@ def _run(conn, full_flag, kisa_override, skip_kisa, skip_packages, WORK, now, to
         its = sorted([by_id[i] for i in g["cves"] if i in by_id], key=lambda c: -c["score"])
         g["count"] = len(its)
         g["items"] = [{"id": c["id"], "score": c["score"], "product": c["product"], "av": c.get("av"), "pr": c.get("pr"), "ui": c.get("ui"),
-                       "cwe": c.get("cwe", ""), "d": c["summary"][:160]} for c in its[:10]]
+                       "cwe": c.get("cwe", ""), "d": c["summary"][:160]} for c in its[:30]]
         fixes, seen = [], set()
         for c in its:
             for f in c.get("fix") or []:
@@ -863,6 +863,24 @@ def _run(conn, full_flag, kisa_override, skip_kisa, skip_packages, WORK, now, to
     recent9 = [c for c in crit_all if c["score"] >= 9.0 and c["published"] >= cut_d]
     archive9_src = [c for c in crit_all if c["score"] >= 9.0 and c["published"] < cut_d]
     archive9 = [arch(c) for c in archive9_src]
+
+    # ---------- FIRST EPSS for everything the page lists (fetched once a day, cached in kv_state)
+    ep_ids = ([k["id"] for k in kev_list] + [c["id"] for c in recent9] + [it["id"] for g in updates for it in g["items"]]
+              + [x["cve"] for x in pkg_ghsa if x.get("cve")] + [c["id"] for c in archive9])
+    try:
+        with conn.cursor() as cur:
+            ep = epss_mod.daily(cur, ep_ids, today_s)
+        conn.commit()
+    except Exception as e:
+        log.warning("EPSS 단계 실패, 점수 없이 계속: %s", e)
+        conn.rollback()
+        ep = {}
+    kev_list = [epss_mod.annotate(k, ep) for k in kev_list]
+    recent9 = [epss_mod.annotate(c, ep) for c in recent9]
+    archive9 = [epss_mod.annotate(c, ep) for c in archive9]
+    for g in updates:
+        g["items"] = [epss_mod.annotate(it, ep) for it in g["items"]]
+    pkg_ghsa = [epss_mod.annotate(x, ep, "cve") for x in pkg_ghsa]
     docs = {"meta": meta, "insights": insights, "kev": {"items": kev_list}, "critical": {"items": recent9},
             "archive": {"items": archive9}, "updates": {"items": updates},
             "kisa": {"items": kisa_items}, "changes": changes,
@@ -876,7 +894,7 @@ def _run(conn, full_flag, kisa_override, skip_kisa, skip_packages, WORK, now, to
     for c in sorted(recent9, key=lambda c: (is_hot(c), c["published"], c["score"]), reverse=True):
         cands.append((c["id"], c.get("summary") or "", 1))
     for g in updates:
-        for it in g["items"]:
+        for it in g["items"][:10]:  # the rest are listed for the CVE page but not worth the translation time
             cands.append((it["id"], by_id[it["id"]]["summary"] if it["id"] in by_id else it.get("d", ""), 2))
     if config.TRANSLATE_PACKAGES:
         for x in pkg_ghsa:

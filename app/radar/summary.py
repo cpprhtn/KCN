@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg.types.json import Jsonb
 
-from . import config, db, rss
+from . import config, db, epss, rss
 
 log = logging.getLogger("radar.summary")
 
@@ -352,21 +352,7 @@ def build_digest(cur, today=None):
 
 def _epss(ids):
     """{cve: (epss, percentile)} from FIRST. Empty on any failure: the briefing goes ahead without it."""
-    if not config.EPSS_URL or not ids:
-        return {}
-    out = {}
-    ids = [i for i in ids if CVE_RE.fullmatch(i)][:300]
-    for n in range(0, len(ids), 80):
-        url = config.EPSS_URL + "?" + urllib.parse.urlencode({"cve": ",".join(ids[n:n + 80])})
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                for d in json.loads(r.read()).get("data") or []:
-                    out[d["cve"]] = (float(d.get("epss") or 0), float(d.get("percentile") or 0))
-        except Exception as e:
-            log.warning("EPSS 조회 실패: %s", e)
-            break
-    return out
+    return epss.fetch(ids, limit=300)
 
 
 def _call(prompt):

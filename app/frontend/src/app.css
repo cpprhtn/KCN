@@ -440,3 +440,20 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 .scan-sum.ok{background:var(--ok-bg);color:var(--ok)}
 .mine-card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .mine-card li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px}
+
+/* ---------- 통합 검색 · CVE 화면 */
+.sgroup{display:flex;flex-direction:column;gap:10px}
+.sgroup h2,.cve-page .panel h2{font-size:16px;font-weight:600}
+.sgroup .tl-items li{flex-wrap:wrap}
+.cve-page .panel{display:flex;flex-direction:column;gap:10px}
+.cve-head .ko,.cve-head .ko-en{max-width:80ch}
+.todo{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.todo li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:14px;align-items:baseline}
+.todo b{font-weight:600;font-size:13px;color:var(--muted)}
+.todo .mono{overflow-wrap:anywhere}
+.cve-tl{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;border-left:2px solid var(--line);padding-left:14px}
+.cve-tl li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tag2.exploit{background:var(--crit-bg);color:var(--crit)}
+.tag2.poc{background:var(--exploit-bg);color:var(--exploit)}
+.tag2.info{background:var(--s2);color:var(--muted)}
+@media (max-width:560px){.todo li{grid-template-columns:1fr;gap:2px}}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { REF_VIEWS, useApp } from "./lib/AppContext.jsx";
-import { filtered, NO_CF, NO_KF, PAGE } from "./lib/list.js";
+import { CVE_ID } from "./lib/search.js";
 import { daysAgo, LS } from "./lib/util.js";
 import { Icon } from "./components/Icon.jsx";
 import Brief from "./views/Brief.jsx";
@@ -14,6 +14,8 @@ import Insights from "./views/Insights.jsx";
 import Sources from "./views/Sources.jsx";
 import Routine from "./views/Routine.jsx";
 import Scan from "./views/Scan.jsx";
+import Search from "./views/Search.jsx";
+import CveDetail from "./views/CveDetail.jsx";
 
 export default function App() {
   return (
@@ -27,16 +29,15 @@ export default function App() {
 
 // ---------- top bar
 function TopBar() {
-  const { data, ready, done, list, setList, setView } = useApp();
+  const { setView, setQuery } = useApp();
   const [q, setQ] = useState("");
 
-  // KEV first, then 90-day Critical
+  // An exact CVE id opens its page; anything else searches every loaded dataset.
   const onSearch = (e) => {
     e.preventDefault();
-    const s = q.trim().toLowerCase(); if (!s || !ready) return;
-    const next = { ...list, q: s, hideDone: false, kf: NO_KF, cf: NO_CF, range: { kev: 90, critical: 90 }, shown: PAGE };
-    setList(next);
-    setView(filtered(data, next, done, "kev").length ? "kev" : "critical");
+    const s = q.trim(); if (!s) return;
+    if (CVE_ID.test(s)) setView("cve", true, s.toUpperCase());
+    else { setQuery(s); setView("search", true, s); }
     document.getElementById("main")?.scrollIntoView({ block: "start" });
   };
 
@@ -46,7 +47,7 @@ function TopBar() {
       <Fresh />
       <form className="search" role="search" onSubmit={onSearch}>
         <Icon name="search" />
-        <input type="search" placeholder="CVE 번호나 제품 이름으로 찾기" aria-label="취약점 검색" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="CVE 번호, 제품, 패키지 이름으로 전체 찾기" aria-label="전체 검색" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
       </form>
       <div className="top-actions"><ThemeButton /></div>
     </header>
@@ -172,7 +173,7 @@ function Sidebar() {
 const REF_NAV = [["sources", "정보원"], ["routine", "대응 루틴"], ["insights", "인사이트"]];
 
 function Main() {
-  const { view, setView } = useApp();
+  const { view, param, setView } = useApp();
   return (
     <main className="main" id="main">
       {REF_VIEWS.includes(view) && (
@@ -192,6 +193,8 @@ function Main() {
       {view === "sources" && <Sources />}
       {view === "routine" && <Routine />}
       {view === "scan" && <Scan />}
+      {view === "search" && <Search />}
+      {view === "cve" && <CveDetail key={param} />}
 
       <p className="muted small">서버에서 정해진 일정에 자동 갱신됩니다(CVE·KEV 매일, KNVD RSS 30분마다, 해외 소식 1시간마다, AI 요약 7시·12시·19시). 한국어 설명은 LibreTranslate 기계 번역이라 어색할 수 있으니 원문(영문)과 벤더 공지를 함께 확인하세요. 데이터: CISA KEV(GitHub 공식 미러), CVE List V5(CVEProject/cvelistV5), CISA Vulnrichment(SSVC), KISA KNVD·보호나라, 해외 정부·CERT·제조사 PSIRT·익스플로잇·보안 뉴스 RSS, FIRST EPSS. CVSS는 CNA 점수를 우선하고, 없으면 CISA ADP 점수를 씁니다. "경계 장비"는 벤더·제품명 기반 추정입니다. 조치 판단은 벤더 공지로 최종 확인하세요.</p>
       <footer className="site-foot">

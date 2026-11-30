@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cveUrl, fixText, groupFix, host } from "../lib/util.js";
+import { cveHref, cveUrl, fixText, groupFix, host } from "../lib/util.js";
 import { useApp } from "../lib/AppContext.jsx";
 
 export function ExtLink({ href, className, children }) {
   return <a href={href} className={className} target="_blank" rel="noopener">{children}</a>;
 }
 
-export const CveLink = ({ id }) => <ExtLink href={cveUrl(id)} className="cve">{id}</ExtLink>;
+// CVE ids open KCN's own CVE page, which gathers every source and links out from there.
+export const CveLink = ({ id }) => <a href={cveHref(id)} className="cve">{id}</a>;
+export const CveExt = ({ id }) => <ExtLink href={cveUrl(id)} className="cve">{id}</ExtLink>;
 
 export function Badge({ cls, children }) {
   return <span className={"b " + cls}>{children}</span>;

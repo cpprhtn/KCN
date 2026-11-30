@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../lib/AppContext.jsx";
 import { downloadCsv, filtered, FILTERS, inRange, PAGE, RANGES } from "../lib/list.js";
-import { cweName, enLead, fmt, isPoc, isRce, koOf, lagText } from "../lib/util.js";
+import { cweName, enLead, fmt, isPoc, isRce, koOf, lagText, REF_LINKS } from "../lib/util.js";
 import { Badge, DoneBox, ExtLink, FilterSection, ItemAction, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
 
@@ -80,15 +80,6 @@ export default function ListView({ kind }) {
     </FilterSection>
   );
 }
-
-const REF_LINKS = [
-  ["https://www.cve.org/CVERecord?id=", "CVE 레코드"],
-  ["https://nvd.nist.gov/vuln/detail/", "NVD"],
-  ["https://api.first.org/data/v1/epss?cve=", "EPSS 점수"],
-  ["https://osv.dev/vulnerability/", "OSV"],
-  ["https://euvd.enisa.europa.eu/search?text=", "EUVD"],
-  ["https://github.com/search?type=code&q=", "GitHub PoC 검색"],
-];
 
 function Item({ it, kind }) {
   const { data, done, mine } = useApp();
