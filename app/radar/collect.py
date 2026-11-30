@@ -787,7 +787,7 @@ def _run(conn, full_flag, kisa_override, skip_kisa, skip_packages, WORK, now, to
             continue
         gid = (c["major"].replace(" ", "_") + ":" + c["published"])
         g = groups.setdefault(gid, {"gid": gid, "vendor": c["major"], "date": c["published"], "products": [], "cves": [],
-                                    "maxScore": 0, "nCrit": 0, "nRemote": 0, "kev": [], "exploited": [], "refs": []})
+                                    "maxScore": 0, "nCrit": 0, "nRemote": 0, "kev": [], "exploited": [], "active": [], "refs": []})
         g["cves"].append(c["id"])
         g["maxScore"] = max(g["maxScore"], c["score"])
         if c["score"] >= 9:
@@ -798,6 +798,8 @@ def _run(conn, full_flag, kisa_override, skip_kisa, skip_packages, WORK, now, to
             g["kev"].append(c["id"])
         if c.get("exploitation") in ("poc", "public poc", "active"):
             g["exploited"].append(c["id"])
+        if c.get("exploitation") == "active":
+            g["active"].append(c["id"])   # exploited holds PoC + active; the page colors these red, PoC-only orange
         for p in c.get("products") or [c.get("product")]:
             if p and p not in g["products"] and len(g["products"]) < 8:
                 g["products"].append(p)

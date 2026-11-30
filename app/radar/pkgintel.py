@@ -46,7 +46,8 @@ _ORDERED = {e: sorted(names) for e, names in POPULAR.items()}  # deterministic m
 # nothing here; only phrases about the package or its maintainer being taken over count.
 COMPROMISE_RE = re.compile(r"(maintainer|account|publisher|author|token|credential)s?\W+(\w+\W+){0,4}(was|were|been|got)\W+(\w+\W+){0,2}"
                            r"(compromised|hijacked|stolen|taken over)|compromised (maintainer|account|npm token|credentials|version|release)|"
-                           r"hijack|account takeover|takeover of the maintainer|legitimate package (was|has been)|탈취", re.I)
+                           r"(account|package|maintainer|repository|npm|pypi)\W+(\w+\W+){0,2}hijack|hijacked (account|package|maintainer)|"
+                           r"account takeover|takeover of the maintainer|legitimate package (was|has been)|계정\s*탈취|패키지\s*탈취", re.I)
 SCOPE_RE = re.compile(r"^@[^/]+/")
 TAIL_RE = re.compile(r"([-_.]?(v?\d+([.-]\d+)*|latest|beta|alpha|test|dev|pro|new))+$", re.I)
 

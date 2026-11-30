@@ -41,7 +41,8 @@ describe("deps", () => {
   });
   it("parses package.json and lockfiles", () => {
     const pj = parseDeps(JSON.stringify({ dependencies: { next: "15.1.0", react: "^19.0.0" }, devDependencies: { vite: "6.0.7" } }), "package.json");
-    expect(pj.deps).toContainEqual({ e: "npm", n: "next", v: "15.1.0", exact: true, dev: false });
+    expect(pj.deps.find((d) => d.n === "next")).toMatchObject({ e: "npm", n: "next", v: "15.1.0", exact: true, dev: false });
+    expect(pj.deps.find((d) => d.n === "react").spec).toBe("^19.0.0");
     expect(pj.deps.find((d) => d.n === "vite").dev).toBe(true);
     const lock = parseDeps(JSON.stringify({ lockfileVersion: 3, packages: { "": {}, "node_modules/@scope/a": { version: "1.0.0" }, "node_modules/b/node_modules/c": { version: "2.0.0", dev: true } } }));
     expect(lock.deps.map((d) => d.n).sort()).toEqual(["@scope/a", "c"]);

@@ -3,7 +3,7 @@ import { useApp } from "../lib/AppContext.jsx";
 import { FORMATS, parseDeps } from "../lib/deps.js";
 import { scanDeps } from "../lib/scan.js";
 import { addPkgs } from "../lib/stack.js";
-import { fmt } from "../lib/util.js";
+import { fmt, koOf } from "../lib/util.js";
 import { Badge, CveLink, ExtLink, PageHead } from "../components/common.jsx";
 import { CmdCopy, pkgCmds } from "./Packages.jsx";
 
@@ -14,7 +14,8 @@ export default function Scan() {
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const [drag, setDrag] = useState(false);
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState("");
+  const [err, setErr] = useState("");
   const file = useRef(null);
 
   const parsed = useMemo(() => (text.trim() ? parseDeps(text, name) : null), [text, name]);
@@ -22,8 +23,9 @@ export default function Scan() {
 
   const readFile = (f) => {
     if (!f) return;
-    if (f.size > 8e6) { setName(f.name); setText(""); return; }
-    f.text().then((t) => { setName(f.name); setText(t); setAdded(false); });
+    setErr("");
+    if (f.size > 8e6) { setName(""); setText(""); setErr(f.name + "은(는) 8MB가 넘어 읽지 않았습니다. 큰 lockfile이라면 osv-scanner로 검사하세요."); return; }
+    f.text().then((t) => { setName(f.name); setText(t); setAdded(""); }, () => setErr(f.name + "을(를) 읽지 못했습니다."));
   };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); readFile(e.dataTransfer.files[0]); };
 
@@ -37,18 +39,25 @@ export default function Scan() {
           <span className="muted small">{Object.values(FORMATS).join(" · ")}. 정확한 결과를 보려면 package-lock.json처럼 실제 설치 버전이 적힌 파일이 좋습니다.</span>
         </div>
         <textarea className="deps" spellCheck="false" aria-label="의존성 파일 내용" placeholder={"여기에 파일 내용을 붙여넣거나, 파일을 끌어다 놓으세요.\n\n예)\n" + SAMPLE}
-          value={text} onChange={(e) => { setText(e.target.value); setName(""); setAdded(false); }} />
+          value={text} onChange={(e) => { setText(e.target.value); setName(""); setAdded(""); setErr(""); }} />
         <div className="addrow">
           <button className="btn ghost sm" type="button" onClick={() => file.current.click()}>파일 고르기</button>
-          <input ref={file} type="file" hidden accept=".json,.txt,.toml,.mod,.in" onChange={(e) => readFile(e.target.files[0])} />
+          <input ref={file} type="file" hidden accept=".json,.txt,.toml,.mod,.in,.yaml,.yml,.lock" onChange={(e) => readFile(e.target.files[0])} />
           {text && <button className="btn ghost sm" type="button" onClick={() => { setText(""); setName(""); }}>지우기</button>}
           {parsed && <span className="muted small">{(name ? name + " · " : "") + (parsed.fmt ? FORMATS[parsed.fmt] + " 형식, 패키지 " + fmt(parsed.deps.length) + "개" : "")}</span>}
         </div>
         {parsed && parsed.error && <p className="warn small">{parsed.error}. 위 형식 중 하나인지 확인하세요.</p>}
+        {err && <p className="warn small">{err}</p>}
       </div>
 
       {!ready && text && <p className="empty">{loadMsg}</p>}
-      {res && <Results res={res} deps={parsed.deps} added={added} onAdd={() => { setStack((s) => addPkgs(s, parsed.deps.filter((d) => !d.dev))); setAdded(true); }} />}
+      {res && <Results res={res} deps={parsed.deps} added={added} days={[data.pkg.ghsaDays || 30, data.pkg.malDays || 14]}
+        onAdd={(which) => {
+          // problems only by default; a whole lockfile would flood the stack with transitive packages
+          const hit = new Set([...res.mal, ...res.vuln, ...res.check].map((r) => r.dep.e + ":" + r.dep.n));
+          const pick = which === "all" ? parsed.deps.filter((d) => !d.dev) : parsed.deps.filter((d) => hit.has(d.e + ":" + d.n));
+          setStack((s) => addPkgs(s, pick)); setAdded(which);
+        }} />}
 
       <p className="muted small">
         기준 데이터: GitHub 검수 보안 권고(High·Critical) 최근 {data.pkg.ghsaDays || 30}일, OpenSSF 악성 패키지 최근 {data.pkg.malDays || 14}일.
@@ -58,14 +67,20 @@ export default function Scan() {
   );
 }
 
-function Results({ res, deps, added, onAdd }) {
+function Results({ res, deps, added, onAdd, days }) {
   const total = res.mal.length + res.vuln.length + res.check.length;
+  const nDirect = deps.filter((d) => !d.dev).length;
   return (
     <div className="scan-res">
-      <div className={"scan-sum " + (res.mal.length || res.vuln.length ? "bad" : res.check.length ? "warn" : "ok")}>
-        <b>{res.mal.length ? "악성 패키지가 들어 있습니다" : res.vuln.length ? "업데이트가 필요한 패키지가 있습니다" : res.check.length ? "버전을 확인해야 할 패키지가 있습니다" : "최근 공개된 고위험 이슈에 해당하는 패키지가 없습니다"}</b>
-        <span>{"패키지 " + fmt(deps.length) + "개 중 악성 " + res.mal.length + " · 취약 " + res.vuln.length + " · 확인 필요 " + res.check.length}</span>
-        <button className="btn ghost sm" type="button" onClick={onAdd} disabled={added}>{added ? "내 스택에 추가함" : "이 패키지들을 내 스택에 추가"}</button>
+      <div className={"scan-sum " + (res.mal.length || res.vuln.length ? "bad" : res.check.length ? "warn" : "none")}>
+        <b>{res.mal.length ? "악성 패키지가 들어 있습니다" : res.vuln.length ? "업데이트가 필요한 패키지가 있습니다" : res.check.length ? "버전을 확인해야 할 패키지가 있습니다"
+          : "최근 " + days[0] + "일 고위험 권고·" + days[1] + "일 악성 패키지 중에는 해당하는 것이 없습니다"}</b>
+        <span>{"패키지 " + fmt(deps.length) + "개 중 KCN 데이터에 이름이 있는 것 " + res.covered + "개 → 악성 " + res.mal.length + " · 취약 " + res.vuln.length + " · 확인 필요 " + res.check.length}</span>
+        {!total && <span className="small">그 이전에 공개된 취약점은 이 검사에 들어 있지 않습니다. 안전하다는 뜻이 아니니 npm audit·pip-audit·osv-scanner로 한 번 더 확인하세요.</span>}
+        <span className="scan-add">
+          {total > 0 && <button className="btn ghost sm" type="button" onClick={() => onAdd("hits")} disabled={!!added}>{added === "hits" ? "내 스택에 추가함" : "문제 있는 패키지를 내 스택에 추가"}</button>}
+          <button className="btn ghost sm" type="button" onClick={() => onAdd("all")} disabled={!!added}>{added === "all" ? "내 스택에 추가함" : "전체 " + fmt(nDirect) + "개 추가(개발용 제외)"}</button>
+        </span>
       </div>
       {total > 0 && (
         <ul className="list">
@@ -93,6 +108,7 @@ function MalRow({ r }) {
 }
 
 function AdvRow({ r, check }) {
+  const { data } = useApp();
   const { it, p, dep, fix } = r;
   const cmds = fix ? pkgCmds({ ...p, fix: [fix] }, 1) : [];
   return (
@@ -101,13 +117,13 @@ function AdvRow({ r, check }) {
       <div className="body">
         <div className="line1">
           <span className="prod">{dep.n}</span>
-          <span className="mono small">{dep.v ? (dep.exact ? dep.v : dep.v + " (범위 표기)") : "버전 모름"}</span>
+          <span className="mono small">{dep.v ? (dep.exact ? dep.v : (dep.spec || dep.v) + " (범위 표기)") : "버전 모름"}</span>
           <ExtLink href={"https://github.com/advisories/" + encodeURIComponent(it.id)} className="cve">{it.id}</ExtLink>
         </div>
-        {it.s && <p className="desc ko-en">{it.s}</p>}
+        {(koOf(data, it.id) || it.s) && <p className={"desc" + (koOf(data, it.id) ? "" : " ko-en")}>{koOf(data, it.id) || it.s}</p>}
         <div className="badges">
           {it.kev && <Badge cls="exploit">실제 악용 (KEV)</Badge>}
-          {check && <Badge cls="info">{dep.v ? "범위 표기라 정확한 버전을 확인하세요" : "설치 버전을 확인하세요"}</Badge>}
+          {check && <Badge cls="info">{dep.v ? "이 범위 안에 취약한 버전이 있습니다. 실제 설치 버전을 확인하세요" : "설치 버전을 확인하세요"}</Badge>}
           {fix ? <Badge cls="plain mono">{fix} 이상으로</Badge> : <Badge cls="plain">수정 버전 미공개</Badge>}
           {dep.dev && <Badge cls="info">개발용 의존성</Badge>}
         </div>

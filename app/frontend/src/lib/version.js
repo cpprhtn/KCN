@@ -48,6 +48,51 @@ export function baseVersion(spec) {
   return m ? { v: m[1], exact } : null;
 }
 
+const bump = (v, i) => { const n = (parse(v) || { nums: [0] }).nums.slice(0, i + 1); while (n.length <= i) n.push(0); n[i]++; return n.join("."); };
+
+// Versions a manifest spec allows, as [lo, hi) with hi = null for "no upper bound".
+//   ^1.2.3 -> [1.2.3, 2)   ^0.4.1 -> [0.4.1, 0.5)   ~1.2.3 -> [1.2.3, 1.3)   ~=1.4.2 -> [1.4.2, 1.5)
+//   >=2.0,<3 -> [2.0, 3)   >=2.31 -> [2.31, null)   1.2.3 / ==1.2.3 -> exactly that version
+export function specRange(spec) {
+  const s = String(spec || "").trim();
+  if (!s || s === "*" || s === "latest") return { lo: "0", hi: null };
+  const parts = s.split(/\s*,\s*|\s+(?=[<>=~^!])/).filter(Boolean);
+  let lo = null, hi = null;
+  for (const p of parts) {
+    const m = p.match(/^(\^|~=|~|>=|>|<=|<|===|==|=|!=)?\s*v?(\d[\w.+-]*)/);
+    if (!m) continue;
+    const [, op = "", v] = m;
+    const n = (parse(v) || { nums: [0] }).nums;
+    if (op === "^") { lo = v; hi = n[0] > 0 ? bump(v, 0) : n.length > 1 && n[1] > 0 ? bump(v, 1) : bump(v, 2); }
+    else if (op === "~") { lo = v; hi = bump(v, Math.min(1, n.length - 1)); }
+    else if (op === "~=") { lo = v; hi = bump(v, Math.max(0, n.length - 2)); }
+    else if (op === ">=" || op === ">") lo = v;
+    else if (op === "<" || op === "<=") hi = op === "<=" ? bump(v, n.length - 1) : v;
+    else if (op === "!=") continue;
+    else return { lo: v, hi: v, exact: true };
+  }
+  return lo || hi ? { lo: lo || "0", hi } : null;
+}
+
+// Could any version the spec allows fall inside an affected range?
+export function rangeOverlaps(spec, ranges, fixes) {
+  const r = specRange(spec);
+  if (!r) return null;
+  if (r.exact) return isAffected(r.lo, ranges, fixes);
+  if (!ranges || !ranges.length) {
+    // only fixed versions known: overlap when some fix lies above the lowest allowed version
+    const fx = (fixes || []).filter(Boolean);
+    return fx.length ? fx.some((f) => cmpVersion(f, r.lo) > 0) : null;
+  }
+  return ranges.some(([i, f, la]) => {
+    const start = i && i !== "0" ? i : "0";
+    if (r.hi != null && cmpVersion(start, r.hi) >= 0) return false;          // range starts above what the spec allows
+    if (f) return cmpVersion(f, r.lo) > 0;                                  // fixed above the lowest allowed version
+    if (la) return cmpVersion(la, r.lo) >= 0;
+    return true;
+  });
+}
+
 // ranges: [[introduced, fixed|null, lastAffected|null], ...] as kept by collect.ghsa_pkgs.
 // Without ranges, fall back to the fixed versions: hit when below the fix of the same major line.
 export function isAffected(ver, ranges, fixes) {

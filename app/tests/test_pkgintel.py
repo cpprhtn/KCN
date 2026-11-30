@@ -41,3 +41,8 @@ def test_osv_boilerplate_is_not_a_hijack():
     assert pkgintel.classify("npm", "x", "The maintainer's npm account was compromised and 2.1.0 published")[0] == "compromised"
     assert pkgintel.classify("npm", "x", "versions published with a stolen token after the account was hijacked")[0] == "compromised"
     assert pkgintel.classify("npm", "x3r0day-bunnyhijack-poc", "Malicious code in x3r0day-bunnyhijack-poc (npm)")[0] != "compromised"
+
+
+def test_malware_behaviour_words_are_not_a_hijack():
+    assert pkgintel.classify("npm", "abcxyz", "Steals cookies and performs session hijacking of discord tokens")[0] != "compromised"
+    assert pkgintel.classify("npm", "abcxyz", "The npm account of the maintainer was hijacked")[0] == "compromised"
