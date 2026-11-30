@@ -79,3 +79,10 @@ export function useFlash() {
   }, []);
   return [msg, flash];
 }
+
+// Shown when the clipboard API is blocked: pre-selected text to copy by hand.
+export function CopyFallback({ text }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current.focus(); ref.current.select(); }, [text]);
+  return <div><textarea ref={ref} className="copyfb" readOnly aria-label="보고용 텍스트" value={text} /></div>;
+}

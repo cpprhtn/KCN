@@ -468,3 +468,4 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 .item.fam summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
 .item.fam .chips{margin-top:8px;max-height:220px;overflow:auto}
 .item.fam .chip{padding:3px 10px;text-decoration:none;color:var(--ink)}
+.ai-copy{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}

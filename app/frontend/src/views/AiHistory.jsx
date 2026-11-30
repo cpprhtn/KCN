@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icon.jsx";
-import { CveLink, ExtLink, PageHead } from "../components/common.jsx";
+import { CopyFallback, CveLink, ExtLink, PageHead, useFlash } from "../components/common.jsx";
+import { summaryText } from "../lib/report.js";
+import { copyText } from "../lib/util.js";
 
 export const LEVEL = { urgent: ["지금", "lv-urgent"], watch: ["이번 주", "lv-watch"], info: ["참고", "lv-info"] };
 
@@ -73,6 +75,20 @@ export function SummaryBody({ sm, devFirst = false }) {
   </>;
 }
 
+// Copy one briefing as plain text (for a report or a chat message).
+function CopySummary({ sm }) {
+  const [msg, flash] = useFlash();
+  const [fb, setFb] = useState(null);
+  const text = summaryText(sm);
+  if (!text) return null;
+  return (
+    <div className="ai-copy">
+      <button className="btn ghost sm" type="button" onClick={() => copyText(text).then(() => { setFb(null); flash("복사했습니다"); }, () => { setFb(text); flash("아래에서 복사하세요"); })}>{msg || "이 요약 복사"}</button>
+      {fb != null && <CopyFallback text={fb} />}
+    </div>
+  );
+}
+
 const dayKey = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 const dayTitle = (iso) => new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
 const timeOf = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
@@ -114,6 +130,7 @@ export default function AiHistory() {
                 <span className="ai-sum">{sm.headline}</span>
               </summary>
               <SummaryBody sm={sm} />
+              <CopySummary sm={sm} />
             </details>
           ))}
         </div>

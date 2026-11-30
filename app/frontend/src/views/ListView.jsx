@@ -64,7 +64,7 @@ export default function ListView({ kind }) {
           <span className="flt">
             <StackToggle />
             <label className="tog"><input type="checkbox" checked={list.hideDone} onChange={(e) => setList((s) => ({ ...s, hideDone: e.target.checked }))} /> 확인한 항목 숨기기</label>
-            <button className="btn ghost sm" type="button" disabled={!arr.length} onClick={() => { downloadCsv(kind, arr); flashCsv("저장함", 2000); }}>{csvMsg || "CSV 내보내기"}</button>
+            <button className="btn ghost sm" type="button" disabled={!arr.length} onClick={() => { downloadCsv(kind, arr, data); flashCsv("저장함", 2000); }}>{csvMsg || "CSV 내보내기"}</button>
           </span>
         </div>
         <ul className="list">

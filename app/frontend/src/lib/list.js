@@ -1,4 +1,4 @@
-import { daysAgo, hasSig, isRce, riskScore } from "./util.js";
+import { daysAgo, fixLines, hasSig, isRce, koOf, riskScore } from "./util.js";
 
 export const PAGE = 40;
 
@@ -59,19 +59,25 @@ function csvCell(v) {
   v = v == null ? "" : Array.isArray(v) ? v.join(" ") : String(v);
   return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 }
+// Columns: [header, field name or (item, data) => value]
+const KO = (it, data) => (data ? koOf(data, it.id) : "");
+const FIX = (it) => fixLines(it.fix).join(" / ");
+const EPSS = (it) => (it.epss != null ? it.epss : "");
+const EPSS_P = (it) => (it.epssP != null ? it.epssP : "");
+const REF1 = (it) => (it.refs || [])[0] || "";
 const CSV_COLS = {
-  kev: [["cve","id"],["vendor","vendor"],["product","product"],["name","name"],["date_added","added"],["due_date","due"],["cve_published","published"],["lag_days","lagDays"],["cvss","score"],["ransomware","ransomware"],["edge_device","edge"],["cwe","cwes"],["required_action","action"]],
-  critical: [["cve","id"],["published","published"],["cvss","score"],["cvss_version","cvssVersion"],["vector","vector"],["vendor","vendor"],["product","product"],["cwe","cwe"],["ssvc_exploitation","exploitation"],["ssvc_automatable","automatable"],["ssvc_technical_impact","techImpact"],["kev","kev"],["edge_device","edge"],["summary","summary"]],
+  kev: [["cve","id"],["vendor","vendor"],["product","product"],["name","name"],["ko_summary",KO],["date_added","added"],["due_date","due"],["cve_published","published"],["lag_days","lagDays"],["cvss","score"],["epss",EPSS],["epss_percentile",EPSS_P],["ransomware","ransomware"],["edge_device","edge"],["cwe","cwes"],["fixed_version",FIX],["required_action","action"],["vendor_advisory_url",REF1]],
+  critical: [["cve","id"],["published","published"],["cvss","score"],["cvss_version","cvssVersion"],["vector","vector"],["vendor","vendor"],["product","product"],["cwe","cwe"],["ssvc_exploitation","exploitation"],["ssvc_automatable","automatable"],["ssvc_technical_impact","techImpact"],["kev","kev"],["epss",EPSS],["epss_percentile",EPSS_P],["edge_device","edge"],["ko_summary",KO],["summary","summary"],["fixed_version",FIX],["vendor_advisory_url",REF1]],
 };
-export function buildCsv(kind, arr) {
+export function buildCsv(kind, arr, data) {
   const cols = CSV_COLS[kind];
   const lines = [cols.map((c) => c[0]).join(",")];
-  arr.forEach((it) => lines.push(cols.map((c) => csvCell(it[c[1]])).join(",")));
+  arr.forEach((it) => lines.push(cols.map(([, f]) => csvCell(typeof f === "function" ? f(it, data) : it[f])).join(",")));
   return "﻿" + lines.join("\n");
 }
-export function downloadCsv(kind, arr) {
+export function downloadCsv(kind, arr, data) {
   const name = kind + "-" + new Date().toISOString().slice(0, 10) + ".csv";
-  const url = URL.createObjectURL(new Blob([buildCsv(kind, arr)], { type: "text/csv;charset=utf-8" }));
+  const url = URL.createObjectURL(new Blob([buildCsv(kind, arr, data)], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

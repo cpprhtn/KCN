@@ -1,5 +1,6 @@
 import { daysAgo, enName, fixText, groupFix, groupText, hasSig, isRce, koOf, riskScore, uniq } from "./util.js";
 import { urgentDomestic } from "./domestic.js";
+import { summaryText } from "./report.js";
 
 const MAX_SHOWN = 4;
 
@@ -38,7 +39,8 @@ export function computeVerdict(data, done) {
   return { head, cls: k7.length || domX.length ? "p1" : "p2", sub, shown: all.slice(0, MAX_SHOWN), more: all.slice(MAX_SHOWN), all };
 }
 
-export function reportText(data, verdict) {
+// extra: { summary, mode, hits } — the current AI briefing and the "내 스택" hits are added when present.
+export function reportText(data, verdict, extra = {}) {
   if (!data.meta) return "";
   const L = [], gen = new Date(data.meta.generatedAt).toLocaleDateString("ko-KR");
   L.push("[KCN] " + gen + " 기준", "", "■ 오늘 판정: " + verdict.head);
@@ -61,6 +63,12 @@ export function reportText(data, verdict) {
   L.push("- 실제 악용(KEV) 신규 " + k7.length + "건: 경계 장비 " + k7.filter((v) => v.edge).length + "건, 랜섬웨어 연관 " + k7.filter((v) => v.ransomware === "Known").length + "건, 침해 흔적 점검 필요 " + k7.filter((v) => v.forensic).length + "건");
   L.push("- 신규 CVSS 9.0+ (14일) " + crit14.length + "건 중 원격·무인증·무조작 + 악용 신호 " + hot + "건");
   if (kisa7.length) L.push("- KISA 권고 " + kisa7.length + "건: " + uniq(kisa7.map((k) => k.vendor || k.title)).join(", "));
-  L.push("", "출처: CISA KEV, CVE List V5, KISA 보호나라 · " + location.origin + location.pathname);
+  if (extra.hits && extra.hits.length) {
+    L.push("", "■ 내 스택 해당 " + extra.hits.length + "건");
+    extra.hits.slice(0, 10).forEach((h) => L.push("- " + h.date + " " + (h.it.id || h.it.n || h.it.title || h.it.vendor) + " (" + h.m + ")"));
+  }
+  const ai = summaryText(extra.summary, extra.mode);
+  if (ai) L.push("", ai);
+  L.push("", "출처: CISA KEV, CVE List V5, KISA 보호나라·KNVD" + (ai ? ", AI 요약(ChatGPT)" : "") + " · " + location.origin + location.pathname);
   return L.join("\n");
 }

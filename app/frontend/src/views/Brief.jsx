@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../lib/AppContext.jsx";
 import { computeVerdict, reportText } from "../lib/verdict.js";
 import { copyText, daysAgo, dayLabel, enName, groupText, hasSig, isRce, kisaRelated, koOf } from "../lib/util.js";
 import { Icon } from "../components/Icon.jsx";
-import { Badge, CveLink, ExtLink, GroupAction, ItemAction, useFlash } from "../components/common.jsx";
+import { Badge, CopyFallback, CveLink, ExtLink, GroupAction, ItemAction, useFlash } from "../components/common.jsx";
 import { MineCard } from "../components/Stack.jsx";
+import { stackHits, stackSize } from "../lib/stack.js";
 import { slotLabel, SummaryBody } from "./AiHistory.jsx";
 import { groupOf, leadOf, rssText } from "./Knvd.jsx";
 
@@ -67,13 +68,15 @@ function VRow({ pill, pillText, it, kind }) {
 }
 
 function Verdict() {
-  const { data, ready, loadMsg, done } = useApp();
+  const { data, ready, loadMsg, done, summary, stack, mine } = useApp();
   const v = useMemo(() => (ready ? computeVerdict(data, done) : null), [data, ready, done]);
   const [flashMsg, flash] = useFlash();
   const [fallback, setFallback] = useState(null);
 
   const onCopy = () => {
-    const text = v ? reportText(data, v) : ""; if (!text) return;
+    const hits = stackSize(stack) ? stackHits(data, mine, done) : [];
+    const sm = summary && summary.status === "ok" ? summary : null;
+    const text = v ? reportText(data, v, { summary: sm, hits }) : ""; if (!text) return;
     const fb = () => { setFallback(text); flash("아래에서 복사하세요"); };
     copyText(text).then(() => { setFallback(null); flash("복사했습니다"); }, fb);
   };
@@ -105,13 +108,6 @@ function Verdict() {
       {fallback != null && <CopyFallback text={fallback} />}
     </div>
   );
-}
-
-// Shown when the clipboard API is blocked: pre-selected text to copy by hand.
-function CopyFallback({ text }) {
-  const ref = useRef(null);
-  useEffect(() => { ref.current.focus(); ref.current.select(); }, [text]);
-  return <div><textarea ref={ref} className="copyfb" readOnly aria-label="보고용 텍스트" value={text} /></div>;
 }
 
 // ---------- latest AI summary (ChatGPT)
