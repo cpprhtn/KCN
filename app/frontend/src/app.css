@@ -457,3 +457,14 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 .tag2.poc{background:var(--exploit-bg);color:var(--exploit)}
 .tag2.info{background:var(--s2);color:var(--muted)}
 @media (max-width:560px){.todo li{grid-template-columns:1fr;gap:2px}}
+
+/* ---------- 개발자 섹션 · 악성 패키지 묶음 */
+.ai-dev{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.ai-dev h3{font-size:14px}
+.ai-points .lv-dev .lv{background:var(--hero);color:var(--hero-ink)}
+.pt-fix{font-size:13.5px}
+.pt-fix b{font-weight:600;margin-right:4px}
+.list .sub-h{font-size:13px;font-weight:600;color:var(--muted);padding:6px 2px 0;list-style:none}
+.item.fam summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+.item.fam .chips{margin-top:8px;max-height:220px;overflow:auto}
+.item.fam .chip{padding:3px 10px;text-decoration:none;color:var(--ink)}

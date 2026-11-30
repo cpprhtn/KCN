@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icon.jsx";
-import { CveLink, PageHead } from "../components/common.jsx";
+import { CveLink, ExtLink, PageHead } from "../components/common.jsx";
 
 export const LEVEL = { urgent: ["지금", "lv-urgent"], watch: ["이번 주", "lv-watch"], info: ["참고", "lv-info"] };
 
@@ -10,10 +10,44 @@ export function slotLabel(slot) {
   return (h < 12 ? "오전 " : h === 12 ? "낮 " : h < 18 ? "오후 " : "저녁 ") + (h > 12 ? h - 12 : h) + "시";
 }
 
+// CVE ids open the CVE page; GHSA/MAL ids go to their advisory.
+export function IdLink({ id }) {
+  if (/^CVE-/.test(id)) return <CveLink id={id} />;
+  const href = /^GHSA-/.test(id) ? "https://github.com/advisories/" + encodeURIComponent(id) : "https://osv.dev/vulnerability/" + encodeURIComponent(id);
+  return <ExtLink href={href} className="cve">{id}</ExtLink>;
+}
+
+// Developer section of a briefing (dev_points): packages and plain-language fixes.
+export function DevPoints({ sm }) {
+  const dp = sm.dev_points || [];
+  if (!dp.length) return null;
+  return (
+    <div className="ai-dev">
+      <h3>개발자·바이브코더</h3>
+      <ul className="ai-points">
+        {dp.map((pt, i) => (
+          <li key={i} className="lv-dev">
+            <span className="lv">개발</span>
+            <div className="pt-body">
+              <strong>{pt.title}</strong>
+              <p>{pt.text}</p>
+              {pt.fix && <p className="pt-fix"><b>할 일</b> {pt.fix}</p>}
+              {(pt.pkgs || []).length > 0 && <div className="pt-src">{pt.pkgs.map((x) => <span key={x} className="tag2 mono">{x}</span>)}</div>}
+              {(pt.ids || []).length > 0 && <div className="pt-ids">{pt.ids.map((id) => <IdLink key={id} id={id} />)}</div>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // The body of one briefing; shared by the "오늘" card and the history list.
-export function SummaryBody({ sm }) {
+// devFirst: developer mode puts the developer section above the general points.
+export function SummaryBody({ sm, devFirst = false }) {
   return <>
     <p className="ai-head">{sm.headline}</p>
+    {devFirst && <DevPoints sm={sm} />}
     {sm.points && sm.points.length > 0 && (
       <ul className="ai-points">
         {sm.points.map((pt, i) => {
@@ -24,7 +58,7 @@ export function SummaryBody({ sm }) {
               <div className="pt-body">
                 <strong>{pt.title}</strong>
                 <p>{pt.text}</p>
-                {pt.ids && pt.ids.length > 0 && <div className="pt-ids">{pt.ids.map((id) => <CveLink key={id} id={id} />)}</div>}
+                {pt.ids && pt.ids.length > 0 && <div className="pt-ids">{pt.ids.map((id) => <IdLink key={id} id={id} />)}</div>}
                 {pt.sources && pt.sources.length > 0 && <div className="pt-src">{pt.sources.map((x) => <span key={x} className="tag2">{x}</span>)}</div>}
               </div>
             </li>
@@ -35,6 +69,7 @@ export function SummaryBody({ sm }) {
     {sm.actions && sm.actions.length > 0 && (
       <div className="ai-actions"><h3>할 일</h3><ul>{sm.actions.map((a, i) => <li key={i}>{a}</li>)}</ul></div>
     )}
+    {!devFirst && <DevPoints sm={sm} />}
   </>;
 }
 

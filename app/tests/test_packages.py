@@ -21,6 +21,10 @@ def test_mal_item():
     a = {"id": "MAL-2026-1234", "published": "2026-11-20T01:02:03Z", "aliases": ["GHSA-abcd-efgh-ijkl"],
          "affected": [{"package": {"ecosystem": "npm", "name": "reaact"}, "versions": ["1.0.0", "1.0.1"]}]}
     assert collect.mal_item(a) == {"id": "MAL-2026-1234", "e": "npm", "n": "reaact", "pub": "2026-11-20",
-                                   "g": "GHSA-abcd-efgh-ijkl", "v": ["1.0.0", "1.0.1"]}
+                                   "g": "GHSA-abcd-efgh-ijkl", "v": ["1.0.0", "1.0.1"], "k": "typosquat", "t": "react"}
+    hijacked = {**a, "summary": "Malicious code in eslint-config-x (npm)", "details": "The maintainer account was compromised.",
+                "affected": [{"package": {"ecosystem": "npm", "name": "eslint-config-x"}}]}
+    it = collect.mal_item(hijacked)
+    assert it["k"] == "compromised" and "s" not in it
     assert collect.mal_item({**a, "withdrawn": "2026-11-21"}) is None
     assert collect.mal_item({**a, "id": "bad"}) is None

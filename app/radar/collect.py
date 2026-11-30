@@ -27,7 +27,7 @@ import zipfile
 
 from psycopg.types.json import Jsonb
 
-from . import config, db, epss as epss_mod, kisa as kisa_mod, translate
+from . import config, db, epss as epss_mod, kisa as kisa_mod, pkgintel, translate
 
 log = logging.getLogger("radar.collect")
 
@@ -290,7 +290,14 @@ def mal_item(a):
         return None
     g = [x for x in (a.get("aliases") or []) if GHSA_RE.match(str(x))]
     vs = [clean(v, 40) for v in (af.get("versions") or [])][:20]
-    return {"id": mid, "e": e, "n": n, "pub": str(a.get("published", ""))[:10], "g": g[0] if g else "", "v": vs}
+    summ = clean(a.get("summary"), 160)
+    k, t = pkgintel.classify(e, n, (a.get("summary") or "") + " " + (a.get("details") or "")[:4000])
+    it = {"id": mid, "e": e, "n": n, "pub": str(a.get("published", ""))[:10], "g": g[0] if g else "", "v": vs, "k": k}
+    if t:
+        it["t"] = t
+    if summ and not re.match(r"^Malicious code in \S+ \(\w+\)$", summ):
+        it["s"] = summ  # the generic "Malicious code in x (npm)" line says nothing new
+    return it
 
 
 def fetch_ghsa(work, today, kev_ids):
@@ -358,7 +365,9 @@ def fetch_mal(work, today):
         out.append(it)
     out.sort(key=lambda x: (x["pub"], x["id"]), reverse=True)
     shutil.rmtree(d, ignore_errors=True)
-    return out[:2500]
+    out = out[:2500]
+    pkgintel.mark_families(out)
+    return out
 
 
 KISA_VENDOR = re.compile(r"^(.+?)\s*제품\s*보안\s*업데이트\s*권고")

@@ -54,6 +54,19 @@ export default function Packages() {
     return adv ? a.sort((x, y) => ((y.kev ? 1 : 0) - (x.kev ? 1 : 0)) || ((y.sev === "C" ? 1 : 0) - (x.sev === "C" ? 1 : 0)) || byPub(x, y)) : a.sort(byPub);
   }, [src, adv, pkg.sev, pkg.eco, pkg.q, stackOnly, mine]);
 
+  // Malicious packages: pinned (hijacked / imitating a popular name), mass-published families folded, then the rest.
+  const mal = useMemo(() => {
+    if (adv) return { pinned: [], fams: [], restArr: arr };
+    const pinned = arr.filter((it) => it.k === "compromised" || (it.k === "typosquat" && !it.fam));
+    const by = new Map();
+    arr.forEach((it) => { if (it.fam && it.k !== "compromised") { const k = it.e + ":" + it.fam; if (!by.has(k)) by.set(k, { e: it.e, fam: it.fam, items: [] }); by.get(k).items.push(it); } });
+    const fams = [...by.values()].filter((f) => f.items.length > 1).sort((a, b) => b.items.length - a.items.length);
+    const inFam = new Set(fams.flatMap((f) => f.items.map((x) => x.id)));
+    const pin = new Set(pinned.map((x) => x.id));
+    return { pinned, fams, restArr: arr.filter((it) => !pin.has(it.id) && !inFam.has(it.id)) };
+  }, [arr, adv]);
+  const rest = mal.restArr;
+
   return (
     <FilterSection id="v-pkg" summary={[labelOf(KINDS, pkg.kind), adv ? labelOf(SEVS, pkg.sev) : null].filter(Boolean)}>
       {(fbtn) => <>
@@ -78,10 +91,15 @@ export default function Packages() {
           {!ready && <li className="empty">{loadMsg}</li>}
           {ready && !adv && <li className="note">악성 패키지가 설치돼 있다면 해당 PC나 서버 전체가 침해된 것으로 보고, 패키지를 지운 뒤 거기 저장된 키·토큰·비밀번호를 다른 기기에서 교체하세요. 이름이 비슷한 가짜(타이포스쿼팅)가 대부분이라 목록 전체를 볼 필요는 없고, 내가 쓰는 패키지 이름이 있는지만 확인하면 됩니다.</li>}
           {ready && !arr.length && <li className="empty">조건에 맞는 항목이 없습니다.</li>}
-          {arr.slice(0, pkg.shown).map((it) => <PkgItem key={it.id} it={it} adv={adv} />)}
-          {arr.length > pkg.shown && (
+          {!adv && mal.pinned.length > 0 && <li className="sub-h">주목할 악성 패키지 · 유명 패키지 계정 탈취 의심이거나 유명 패키지 이름을 흉내 낸 것</li>}
+          {!adv && mal.pinned.map((it) => <PkgItem key={it.id} it={it} adv={false} />)}
+          {!adv && mal.fams.length > 0 && <li className="sub-h">한꺼번에 대량으로 올라온 묶음 · 이름만 바꿔 반복 등록된 것이라 한 줄로 접었습니다</li>}
+          {!adv && mal.fams.map((f) => <FamRow key={f.e + f.fam} f={f} />)}
+          {!adv && mal.pinned.length + mal.fams.length > 0 && rest.length > 0 && <li className="sub-h">그 외 악성 패키지</li>}
+          {rest.slice(0, pkg.shown).map((it) => <PkgItem key={it.id} it={it} adv={adv} />)}
+          {rest.length > pkg.shown && (
             <li className="more"><button className="btn ghost" type="button" onClick={() => setPkg((s) => ({ ...s, shown: s.shown + PAGE }))}>
-              더 보기 ({fmt(arr.length - pkg.shown)}건 남음)
+              더 보기 ({fmt(rest.length - pkg.shown)}건 남음)
             </button></li>
           )}
         </ul>
@@ -98,6 +116,23 @@ export function CmdCopy({ cmd }) {
       <code className="cmd">{cmd}</code>
       <button className="btn ghost sm" type="button" onClick={() => copyText(cmd).then(() => flash("복사됨", 1500), () => flash("복사 안 됨", 1500))}>{msg || "복사"}</button>
     </span>
+  );
+}
+
+// One folded row for a mass-published family ("baileys" variants under hundreds of scopes).
+function FamRow({ f }) {
+  const last = f.items.reduce((m, x) => (x.pub > m ? x.pub : m), "");
+  return (
+    <li className="item fam">
+      <div className="score kev"><b>{f.items.length}</b><span>건</span></div>
+      <div className="body">
+        <details>
+          <summary><span className="prod">{f.fam} 변종 {f.items.length}건</span><span className="muted small">{" " + f.e + " · 최근 " + last}</span></summary>
+          <p className="muted small">이름만 조금씩 바꿔 반복 등록한 가짜 패키지입니다. 이 중 하나라도 설치했다면 지우고 키·토큰을 교체하세요.</p>
+          <div className="chips">{f.items.slice(0, 200).map((x) => <ExtLink key={x.id} href={"https://osv.dev/vulnerability/" + encodeURIComponent(x.id)} className="chip">{x.n}</ExtLink>)}</div>
+        </details>
+      </div>
+    </li>
   );
 }
 
@@ -122,13 +157,19 @@ function PkgItem({ it, adv }) {
           <span className="date">{it.pub}</span>
         </div>
         {adv && (ko || it.s) && <div className="desc" title={ko && it.s ? it.s : undefined}>{ko || it.s}</div>}
+        {!adv && it.s && <div className="desc ko-en">{it.s}</div>}
         <div className="badges">
           <MineBadge it={it} kind={adv ? "ghsa" : "mal"} />
           {adv ? <>
             {it.kev && <Badge cls="kev">실제 악용 (KEV)</Badge>}
             {uniq(it.p.map((x) => x.e)).map((e) => <Badge key={e} cls="plain">{e}</Badge>)}
             {fx.length ? <Badge cls="plain mono">수정: {fx.slice(0, 2).join(", ") + (fx.length > 2 ? " …" : "")}</Badge> : <Badge cls="plain">수정 버전 미공개</Badge>}
-          </> : <><Badge cls="rw">악성코드 포함</Badge><Badge cls="plain">{it.e}</Badge></>}
+          </> : <>
+            <Badge cls="exploit">악성코드 포함</Badge>
+            {it.k === "compromised" && <Badge cls="exploit">유명 패키지 · 계정 탈취 의심</Badge>}
+            {it.k === "typosquat" && it.t && <Badge cls="exploit">{it.t} 이름 흉내</Badge>}
+            <Badge cls="plain">{it.e}</Badge>
+          </>}
         </div>
         {cmds.length > 0 && (
           <div className="act cmdrow">
