@@ -112,7 +112,7 @@ export function KnvdItem({ it }) {
           <Badge cls="plain">{feedLabel}</Badge>
           {intel && KIND[meta.kind] && <Badge cls={meta.kind === "exploit" ? "poc" : "plain"}>{KIND[meta.kind]}</Badge>}
           {it.sev && <Badge cls="plain">{it.sev}</Badge>}
-          {kevHits.length > 0 && <Term k="kev" cls="rw">{"실제 악용(KEV) " + kevHits.length + "건"}</Term>}
+          {kevHits.length > 0 && <Term k="kev" cls="rw" n={kevHits.length} />}
           {it.cves.length > 1 && <Badge cls="plain">CVE {it.cves.length}건</Badge>}
           {tx.mt && <Term k="mt" cls="info" />}
           {it.lang === "en" && tx.pending && <Term k="pending" cls="info" />}

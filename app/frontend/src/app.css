@@ -254,7 +254,7 @@ label.tog input{accent-color:var(--primary);width:16px;height:16px;margin:0}
 .score.poc{background:var(--exploit-bg);color:var(--exploit)}
 .score.crit{background:var(--s3);color:var(--ink)}
 .score.kev b{font-family:var(--f-body);font-size:15px}
-.score.kisa{background:var(--s3);color:var(--ink)}
+.score.kisa{background:var(--s2);color:var(--muted)}
 .score.kisa b{font-family:var(--f-body);font-size:14px}
 .body{min-width:0;display:flex;flex-direction:column;gap:8px}
 .line1{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
@@ -499,7 +499,7 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 
 /* ---------- 용어 설명 배지 */
 .term-w{position:relative;display:inline-flex}
-button.b.term{font:inherit;font-size:12px;border:0;cursor:help;line-height:inherit;text-align:left}
+button.b.term{font:inherit;font-size:12px;border:0;cursor:help;line-height:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1px}
 button.b.term:hover,button.b.term[aria-expanded="true"]{box-shadow:inset 0 0 0 1px currentColor}
 button.score{font:inherit;border:0;cursor:help;padding:0}
 button.score[aria-expanded="true"]{box-shadow:inset 0 0 0 2px currentColor}
@@ -511,3 +511,14 @@ button.score[aria-expanded="true"]{box-shadow:inset 0 0 0 2px currentColor}
 .scan-add{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .scan-sum .scan-add .btn{margin-left:0}
 .v-why{font-size:12.5px;color:var(--hero-muted)}
+
+/* ---------- 처음 오신 분 안내 */
+.welcome{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line)}
+.welcome-h{display:flex;align-items:center;justify-content:space-between}
+.welcome-h b{font-size:16px}
+.welcome-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.welcome-mode{font:inherit;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--r-m);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.welcome-mode span{font-size:13px;color:var(--muted)}
+.welcome-mode:hover,.welcome-mode.on{border-color:var(--primary)}
+.welcome-legend{font-size:13px;line-height:2;color:var(--muted)}
+@media (max-width:560px){.welcome-modes{grid-template-columns:1fr}}

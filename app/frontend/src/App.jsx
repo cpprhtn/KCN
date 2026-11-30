@@ -6,6 +6,7 @@ import { CVE_ID } from "./lib/search.js";
 import { domesticItems } from "./lib/domestic.js";
 import { daysAgo, LS } from "./lib/util.js";
 import { Icon } from "./components/Icon.jsx";
+import { Welcome } from "./components/Welcome.jsx";
 import Brief from "./views/Brief.jsx";
 import AiHistory from "./views/AiHistory.jsx";
 import ListView from "./views/ListView.jsx";
@@ -113,6 +114,19 @@ function counts(data) {
   };
 }
 
+// Group badges: what is new in the last 7 days across all views of the group, so groups compare at a glance.
+function groupCounts(data) {
+  if (!data.meta) return {};
+  const d7 = daysAgo(7);
+  const grp = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f.group || "knvd"]));
+  const c = (n) => (n ? { n, p: "7일 새로" } : undefined);
+  return {
+    urgent: c(data.kev.filter((k) => k.added >= d7).length + data.critical.filter((x) => x.published >= d7).length),
+    notice: c(domesticItems(data).filter((n) => n.date >= d7).length + data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length),
+    product: c(data.updates.filter((g) => g.date >= d7).length + data.pkg.ghsa.filter((x) => x.pub >= d7).length + (data.pkg.mal || []).filter((x) => x.pub >= d7).length),
+  };
+}
+
 function Cnt({ c }) {
   if (!c) return null;
   return <span className="cnt" title={"최근 " + c.p + " " + c.n + "건"}>{c.n}<small>{c.p}</small></span>;
@@ -124,7 +138,7 @@ function Sidebar() {
   const [fade, setFade] = useState(false);
   const cur = groupOf(view);
   const tabKey = cur ? cur.key : "";
-  const c = counts(data);
+  const gc = groupCounts(data);
 
   // Phones: the tab row scrolls sideways; fade the edge and keep the selected tab in view.
   useLayoutEffect(() => {
@@ -155,7 +169,7 @@ function Sidebar() {
           const first = viewsOf(g, mode)[0][0];
           return (
             <button key={g.key} className="tab" role="tab" type="button" aria-selected={tabKey === g.key} onClick={() => setView(first)}>
-              <Icon name={g.icon} /><span className="lbl">{g.label}</span><Cnt c={c[first]} />
+              <Icon name={g.icon} /><span className="lbl">{g.label}</span><Cnt c={gc[g.key]} />
             </button>
           );
         })}
@@ -197,6 +211,7 @@ function Main() {
   const { view, param } = useApp();
   return (
     <main className="main" id="main">
+      <Welcome />
       <SubNav />
       {view === "brief" && <Brief />}
       {view === "ai" && <AiHistory />}

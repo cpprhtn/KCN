@@ -29,15 +29,15 @@ export const SOURCES = [
       ["Exploit-DB","https://www.exploit-db.com/","공개 익스플로잇 코드. 여기 올라오면 공격이 쉬워짐","반영됨"]
     ]},
     { h:"우선순위 · 점수 보조 지표", d:"CVSS는 얼마나 심각할 수 있는지, EPSS·SSVC는 실제로 터질 가능성을 봅니다.", items:[
-      ["FIRST EPSS","https://www.first.org/epss/","향후 30일 내 악용 확률을 매일 계산. AI 요약 때 입력 CVE의 EPSS를 조회해 함께 넘김","반영됨"],
-      ["CISA Vulnrichment","https://github.com/cisagov/vulnrichment","CVE에 붙는 SSVC(악용 상태·자동화 가능·기술 영향)와 보강 CVSS","추가"],
+      ["FIRST EPSS","https://www.first.org/epss/","향후 30일 내 악용 확률을 매일 계산. 하루 한 번 받아 목록·CVE 화면·CSV·AI 요약에 표시","반영됨"],
+      ["CISA Vulnrichment","https://github.com/cisagov/vulnrichment","CVE에 붙는 SSVC(악용 상태·자동화 가능·기술 영향)와 보강 CVSS. 고위험 신규 목록의 악용 신호로 반영","반영됨"],
       ["CISA SSVC 가이드","https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc","SSVC 결정 트리로 Track·Attend·Act 판단","추가"],
       ["FIRST CVSS","https://www.first.org/cvss/","0.0~10.0 심각도 기준. 9.0 이상이 Critical","문서"],
       ["NVD","https://nvd.nist.gov/","2026년 4월부터 KEV·핵심 SW 위주로만 보강. 단독 의존은 피할 것","변경"]
     ]},
     { h:"한국어 · 국내 특화", d:"국내에서 많이 쓰는 소프트웨어는 여기가 가장 정확합니다.", items:[
-      ["KNVD 보안취약점 정보포털","https://knvd.krcert.or.kr/","KISA 보안공지·국내 공개 취약점. RSS를 30분마다 읽어 KNVD 탭에 쌓음","반영됨"],
-      ["KISA 보호나라 보안공지","https://www.boho.or.kr/kr/bbs/list.do?menuNo=205020&bbsId=B0000133","주요 벤더 보안 업데이트 권고를 한국어로 정리. 국산 SW 취약점 포함","추가"],
+      ["KNVD 보안취약점 정보포털","https://knvd.krcert.or.kr/","KISA 보안공지·국내 공개 취약점. RSS를 30분마다 읽어 국내 공지 화면에 쌓음","반영됨"],
+      ["KISA 보호나라 보안공지","https://www.boho.or.kr/kr/bbs/list.do?menuNo=205020&bbsId=B0000133","주요 벤더 보안 업데이트 권고를 한국어로 정리. 목록과 본문(영향 제품·버전·CVE)을 매일 읽어 국내 공지와 오늘 판정에 반영","반영됨"],
       ["보호나라 RSS","https://www.boho.or.kr/kr/subPage.do?menuNo=205121","보안공지를 RSS 리더나 메신저 봇으로 받기","추가"],
       ["보안뉴스","https://www.boannews.com/","국내 침해사고·취약점 뉴스","추가"]
     ]},
@@ -48,7 +48,7 @@ export const SOURCES = [
     { h:"오픈소스 · 개발자", d:"라이브러리 취약점은 패키지 생태계 기준으로 봐야 정확합니다.", items:[
       ["GitHub Advisory Database","https://github.com/advisories?query=severity%3Acritical","npm·PyPI·Go·Maven 등 패키지 보안 권고. Dependabot 알림의 원천. 패키지 탭에 High·Critical 반영","반영됨"],
       ["OpenSSF 악성 패키지 DB","https://github.com/ossf/malicious-packages","npm·PyPI 등에 올라온 악성 패키지(MAL-) 목록. 패키지 탭에 반영","반영됨"],
-      ["OSV","https://osv.dev/","패키지 단위 취약점 통합 DB. 내 프로젝트 검사는 osv-scanner로","문서"]
+      ["OSV","https://osv.dev/","패키지 단위 취약점 통합 DB. 이 사이트의 내 프로젝트 검사는 최근 데이터만 보므로 전체 이력은 osv-scanner로","문서"]
     ]},
     { h:"속보 · 커뮤니티", d:"공식 공지 전에 소식이 먼저 도는 경우가 있습니다. 반드시 원천으로 다시 확인하세요.", items:[
       ["BleepingComputer","https://www.bleepingcomputer.com/","제로데이·랜섬웨어 속보. 해외 소식 탭에 반영","반영됨"],
@@ -64,7 +64,7 @@ const tagLabel = (t) => (t === "문서" ? "원문 기사" : t === "추가" ? "�
 export default function Sources() {
   return (
     <section id="v-sources">
-      <PageHead title="자료">취약점을 처음 확인할 수 있는 곳과 악용 여부를 알려 주는 곳입니다.</PageHead>
+      <PageHead title="정보원">취약점을 처음 확인할 수 있는 곳과 악용 여부를 알려 주는 곳입니다.</PageHead>
       <div className="note">
         <b>먼저 알아둘 변화.</b> 2026년 4월 15일부터 NIST NVD는 모든 CVE를 분석하지 않습니다. KEV 등재 CVE, 연방정부 사용 소프트웨어, 핵심 소프트웨어만 우선 보강하고, 나머지는 CVE를 등록한 CNA(주로 벤더)의 점수를 그대로 씁니다. 그래서 이 페이지는 NVD가 아니라 CVE 원본 레코드의 CNA 점수와 CISA 보강 데이터(Vulnrichment)를 읽습니다.
       </div>

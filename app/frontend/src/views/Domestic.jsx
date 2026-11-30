@@ -14,9 +14,9 @@ const KIND = { update: "업데이트 권고", vuln: "취약점", notice: "주의
 export default function Domestic() {
   const { data, ready, loadMsg, done, param, mine, stackOnly } = useApp();
   const feeds = useMemo(() => (data.rss.feeds || []).filter((f) => (f.group || "knvd") === "knvd"), [data.rss.feeds]);
-  const SRC = [["all", "전체"], ["kisa", "보호나라 공지"], ...feeds.map((f) => [f.name, f.label || f.name])];
+  const SRC = [["all", "전체"], ["kisa", "보호나라 공지"], ["knvd", "KNVD 전체"], ...feeds.map((f) => [f.name, f.label || f.name])];
   // #kisa and #knvd (old links) land here with that source picked
-  const [src, setSrc] = useState(param === "kisa" ? "kisa" : param === "knvd" ? (feeds[0] ? feeds[0].name : "all") : "all");
+  const [src, setSrc] = useState(param === "kisa" ? "kisa" : param === "knvd" ? "knvd" : "all");
   const [range, setRange] = useState(30);
   const [cveOnly, setCveOnly] = useState(false);
   const [q, setQ] = useState("");
@@ -28,22 +28,22 @@ export default function Domestic() {
     const base = domesticItems(data);
     const have = new Set(base.flatMap((n) => n.keys));
     const extra = older.items.filter((r) => !have.has("rss:" + r.feed + ":" + r.id))
-      .map((r) => ({ key: "rss:" + r.feed + ":" + r.id, keys: ["rss:" + r.feed + ":" + r.id], srcs: [r.feed], title: r.title, date: r.date,
+      .map((r) => ({ older: true, key: "rss:" + r.feed + ":" + r.id, keys: ["rss:" + r.feed + ":" + r.id], srcs: [r.feed], title: r.title, date: r.date,
         link: r.link, links: [["KNVD 원문", r.link]], body: r.body || "", cves: r.cves || [], kind: r.feed === "knvd-vuln" ? "vuln" : "notice", cvss: r.cvss, sev: r.sev }));
     return base.concat(extra).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }, [data, ready, older.items]);
 
   const qq = q.trim().toLowerCase();
   const from = daysAgo(range);
-  const arr = all.filter((n) => (n.date >= from || older.items.length) && (src === "all" || n.srcs.includes(src))
+  const arr = all.filter((n) => (n.date >= from || (range >= 180 && n.older)) && (src === "all" || n.srcs.includes(src) || (src === "knvd" && n.srcs.some((s) => s !== "kisa")))
     && (!cveOnly || n.cves.length) && (!stackOnly || mine(n, "kisa"))
     && (!qq || (n.title + " " + n.body + " " + n.cves.join(" ") + " " + n.vendor).toLowerCase().includes(qq)));
-  const reset = (fn) => { fn(); setShown(STEP); };
+  const reset = (fn) => { fn(); setShown(STEP); setOlder({ items: [], more: true, busy: false, err: "" }); };
 
   const loadOlder = () => {
     const last = all.filter((n) => n.srcs.some((s) => s !== "kisa")).pop();
     const p = new URLSearchParams({ limit: "50", group: "knvd" });
-    if (src !== "all" && src !== "kisa") p.set("feed", src);
+    if (src !== "all" && src !== "kisa" && src !== "knvd") p.set("feed", src);
     if (last) p.set("before", last.rss ? last.rss.at : last.date + "T00:00:00+09:00");
     if (qq) p.set("q", q.trim());
     setOlder((o) => ({ ...o, busy: true, err: "" }));
@@ -94,7 +94,7 @@ function DomItem({ n, done }) {
   const kevHits = n.cves.filter((c) => kevIds.has(c));
   const feedLabel = (s) => (s === "kisa" ? "보호나라" : ((data.rss.feeds || []).find((f) => f.name === s) || {}).label || s);
   const lead = leadOf(n.body);
-  const sevCls = kevHits.length ? "kev" : n.cvss != null ? "info" : "kisa";
+  const sevCls = kevHits.length ? "kev" : n.cvss >= 9 ? "crit" : n.cvss != null ? "info" : "kisa";
   return (
     <li className={"item" + (done ? " done" : "")}>
       <div className={"score " + sevCls}>
@@ -108,7 +108,7 @@ function DomItem({ n, done }) {
           {n.srcs.map((s) => <Badge key={s} cls="plain">{feedLabel(s)}</Badge>)}
           {KIND[n.kind] && n.srcs.includes("kisa") && <Badge cls="plain">{KIND[n.kind]}</Badge>}
           {n.sev && <Badge cls="plain">{n.sev}</Badge>}
-          {kevHits.length > 0 && <Term k="kev" cls="exploit">{"실제 악용(KEV) " + kevHits.length + "건"}</Term>}
+          {kevHits.length > 0 && <Term k="kev" cls="exploit" n={kevHits.length} />}
           {!kevHits.length && rel.kev.length > 0 && <Badge cls="exploit">같은 벤더 KEV 30일 {rel.kev.length}건</Badge>}
           {rel.crit.length > 0 && <Badge cls="poc">즉시 위험 Critical {rel.crit.length}건</Badge>}
         </div>

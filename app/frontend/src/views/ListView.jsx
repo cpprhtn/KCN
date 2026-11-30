@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../lib/AppContext.jsx";
 import { downloadCsv, filtered, FILTERS, inRange, PAGE, RANGES } from "../lib/list.js";
 import { cweName, enLead, fmt, isPoc, isRce, koOf, lagText, REF_LINKS } from "../lib/util.js";
-import { Badge, DoneBox, ExtLink, FilterSection, ItemAction, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
+import { Badge, CveLink, DoneBox, ExtLink, FilterSection, ItemAction, labelOf, PageHead, Seg, useFlash } from "../components/common.jsx";
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
 import { Term } from "../components/Term.jsx";
 
@@ -121,7 +121,8 @@ function Item({ it, kind }) {
       </Term>
       <div className="body">
         <div className="line1">
-          <span className="prod">{[it.vendor, it.product].filter((x) => x && x !== "n/a").join(" · ") || it.id}</span>
+          <CveLink id={it.id} />
+          <span className="prod">{[it.vendor, it.product].filter((x) => x && x !== "n/a").join(" · ")}</span>
           <span className="date">{kev ? "등재 " + it.added : "공개 " + it.published}</span>
         </div>
         <p className={ko ? "ko" : "ko-en"} title={ko && en ? en : undefined}>{ko || en}</p>

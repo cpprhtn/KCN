@@ -51,10 +51,13 @@ export default function Updates() {
 function Group({ g, done }) {
   const { data, mode } = useApp();
   const gt = groupText(data, g);
+  // exploited = PoC + SSVC active (collect.py); active is listed separately since the active field was added
+  const kevSet = new Set(g.kev), act = (g.active || []).filter((c) => !kevSet.has(c));
+  const poc = g.exploited.filter((c) => !kevSet.has(c) && !act.includes(c));
   const items = g.items || [];
   return (
     <li className={"item" + (done ? " done" : "")}>
-      <div className={"score " + (g.kev.length ? "kev" : g.exploited.length ? "poc" : g.maxScore >= 9 ? "crit" : "info")}><b>{g.maxScore.toFixed(1)}</b><span>최고점</span></div>
+      <div className={"score " + (g.kev.length || (g.active || []).length ? "kev" : g.exploited.length ? "poc" : g.maxScore >= 9 ? "crit" : "info")}><b>{g.maxScore.toFixed(1)}</b><span>최고점</span></div>
       <div className="body">
         <div className="line1">
           <span className="prod">{g.vendor} 보안 업데이트</span>
@@ -64,11 +67,12 @@ function Group({ g, done }) {
         <div className={gt.ko ? "ko" : "ko-en"}>{gt.t}</div>
         <div className="badges">
           <MineBadge it={g} kind="upd" />
-          {g.kev.length > 0 ? <Term k="kev" cls="rw">{"실제 악용 " + g.kev.length + "건"}</Term>
-            : g.exploited.length > 0 ? <Term k="poc" cls="poc">{"PoC 공개 " + g.exploited.length + "건"}</Term> : null}
+          {g.kev.length > 0 && <Term k="kev" cls="rw" n={g.kev.length} />}
+          {act.length > 0 && <Term k="active" cls="rw" n={act.length} />}
+          {poc.length > 0 && <Term k="poc" cls="poc" n={poc.length} />}
           <Badge cls="plain">CVE {g.count || g.cves.length}건</Badge>
           {g.nCrit > 0 && <Badge cls="plain">9.0점 이상 {g.nCrit}건</Badge>}
-          {g.nRemote > 0 && <Term k="rce" cls="plain">{(mode === "dev" ? "로그인 없이 공격 가능 " : "인증 없이 원격 ") + g.nRemote + "건"}</Term>}
+          {g.nRemote > 0 && <Term k="rce" cls="plain" n={g.nRemote} />}
         </div>
         <GroupAction g={g} />
         <details className="tbl">
