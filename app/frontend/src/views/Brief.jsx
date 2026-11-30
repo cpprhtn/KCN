@@ -10,11 +10,14 @@ import { slotLabel, SummaryBody } from "./AiHistory.jsx";
 import { groupOf, leadOf, rssText } from "./Knvd.jsx";
 
 export default function Brief() {
-  const { mode } = useApp();
+  const { data, ready, done, mode } = useApp();
+  const v = useMemo(() => (ready ? computeVerdict(data, done) : null), [data, ready, done]);
+  // ids/keys already in the verdict: the AI card and the timeline point back to it instead of repeating them
+  const covered = useMemo(() => new Set(v ? v.all.flatMap((r) => (r.kind === "kisa" ? r.it.keys : [r.it.id])) : []), [v]);
   const week = (
     <div className="panel brief" key="week">
-      <div className="brief-top"><h2>이번 주 새로 생긴 것</h2><span className="muted small">최근 7일, 날짜별로 새로 나온 것만 모았습니다.</span></div>
-      <Timeline />
+      <div className="brief-top"><h2>이번 주 새로 생긴 것</h2><span className="muted small">최근 7일 기록. 위 판정에 나온 항목은 줄여서 보여 줍니다.</span></div>
+      <Timeline covered={covered} />
     </div>
   );
   if (mode === "dev") {
@@ -24,9 +27,9 @@ export default function Brief() {
         <div className="page-head"><h1>오늘</h1><p>내 프로젝트에 쓰는 패키지·프레임워크에 생긴 문제부터 보여 줍니다.</p></div>
         <DevStart />
         <MineCard />
-        <AiCard devFirst />
+        <AiCard devFirst covered={covered} />
         <DevPackages />
-        <Verdict />
+        <Verdict v={v} />
         {week}
         <div className="next">
           <a className="next-card" href="#pkg"><span className="muted small">목록 보기</span><span className="next-t">패키지 전체 <Icon name="arrow" /></span></a>
@@ -38,9 +41,9 @@ export default function Brief() {
   return (
     <section id="v-brief">
       <div className="page-head"><h1>오늘</h1><p>실제 공격에 쓰이고 있는 것과 바로 위험한 것부터 보여 줍니다.</p></div>
-      <Verdict />
+      <Verdict v={v} />
       <MineCard />
-      <AiCard />
+      <AiCard covered={covered} />
       {week}
       <div className="next">
         <a className="next-card" href="#kev"><span className="muted small">목록 보기</span><span className="next-t">실제 악용 전체 <Icon name="arrow" /></span></a>
@@ -96,6 +99,18 @@ function DevPackages() {
 }
 
 // ---------- verdict
+// "확인함" on a verdict row: checking it drops the row from the verdict (computeVerdict skips done items).
+function VDone({ it, kind }) {
+  const { done, toggleDone } = useApp();
+  const keys = kind === "kisa" ? it.keys : kind === "update" ? [it.gid] : [it.id];
+  return (
+    <label className="tog on-dark">
+      <input type="checkbox" checked={keys.some((k) => done[k])} onChange={(e) => keys.forEach((k) => toggleDone(k, e.target.checked))} />
+      확인함
+    </label>
+  );
+}
+
 function VRow({ pill, pillText, it, kind }) {
   const { data } = useApp();
   let body;
@@ -131,12 +146,11 @@ function VRow({ pill, pillText, it, kind }) {
       <ItemAction it={it} />
     </>;
   }
-  return <li><span className={"pill " + pill}>{pillText}</span><div className="v-body">{body}</div></li>;
+  return <li><span className={"pill " + pill}>{pillText}</span><div className="v-body">{body}<VDone it={it} kind={kind} /></div></li>;
 }
 
-function Verdict() {
+function Verdict({ v }) {
   const { data, ready, loadMsg, done, summary, stack, mine, mode } = useApp();
-  const v = useMemo(() => (ready ? computeVerdict(data, done) : null), [data, ready, done]);
   const [flashMsg, flash] = useFlash();
   const [fallback, setFallback] = useState(null);
 
@@ -178,7 +192,7 @@ function Verdict() {
 }
 
 // ---------- latest AI summary (ChatGPT)
-function AiCard({ devFirst = false }) {
+function AiCard({ devFirst = false, covered }) {
   const { summary: sm } = useApp();
   if (!sm || sm.status !== "ok" || !sm.headline) return null;
   const at = new Date(sm.generatedAt);
@@ -189,7 +203,7 @@ function AiCard({ devFirst = false }) {
         <span className="ai-label"><Icon name="spark" />AI 요약{sm.slot ? " · " + slotLabel(sm.slot) : ""}</span>
         <span className="ai-meta">{(stale ? sm.date + " 요약 · " : "") + at.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) + " 작성"}</span>
       </div>
-      <SummaryBody sm={sm} devFirst={devFirst} />
+      <SummaryBody sm={sm} devFirst={devFirst} covered={covered} />
       <p className="ai-note">KEV·CVE·KISA·KNVD와 해외 정부·제조사·익스플로잇·보안 뉴스, EPSS까지 수집한 데이터만 보고 ChatGPT가 분석한 요약입니다(매일 7시·12시·19시). 조치 전에 원문과 벤더 공지를 확인하세요. <a href="#ai">지난 요약 보기 →</a></p>
     </div>
   );
@@ -229,33 +243,36 @@ function PocLines({ pocs }) {
   );
 }
 
-function TimelineDay({ i }) {
+function TimelineDay({ i, covered }) {
   const { data } = useApp();
   const d = daysAgo(i), lab = dayLabel(d);
   const evs = (data.changes.find((x) => x.date === d) || {}).items || [];
   const rows = [];
+  let inVerdict = 0;   // items of this day already shown in the verdict above
+  const seen = (k) => { if (covered.has(k)) { inVerdict++; return true; } return false; };
 
-  data.kev.filter((v) => v.added === d).forEach((v) => {
+  data.kev.filter((v) => v.added === d && !seen(v.id)).forEach((v) => {
     const ko = koOf(data, v.id);
     rows.push(<li key={"kev" + v.id}><span className="tag2 kev">KEV 추가</span><CveLink id={v.id} /><span className="prod">{[v.vendor, v.product].join(" · ")}</span>{ko && <span className="muted">{ko}</span>}</li>);
   });
   const pocs = [];
   evs.forEach((e, j) => {
     const m = EVL[e.type]; if (!m) return;
+    if (covered.has(e.id)) return;   // counted with its KEV/critical row
     if (e.type === "crit_poc") { pocs.push(e); return; }
     rows.push(<li key={"ev" + j}><span className={"tag2 " + m[1]}>{m[0]}</span><CveLink id={e.id} /><span className="prod">{prodOf(e)}</span></li>);
   });
   if (pocs.length) rows.push(<PocLines key="pocs" pocs={pocs} />);
-  data.kisa.filter((k) => k.date === d).forEach((k) => {
+  data.kisa.filter((k) => k.date === d && !seen("kisa:" + k.ntt)).forEach((k) => {
     const rel = kisaRelated(data, k);
     rows.push(<li key={"kisa" + k.ntt}><span className="tag2 kisa">KISA</span><ExtLink href={k.url}>{k.title}</ExtLink>{rel.kev.length > 0 && <Badge cls="kev">같은 벤더 KEV {rel.kev.length}건</Badge>}</li>);
   });
-  const knvdDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "knvd");
+  const knvdDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "knvd" && !seen("rss:" + r.feed + ":" + r.id));
   knvdDay.slice(0, 6).forEach((r) => {
     const tx = rssText(data, r);
     rows.push(<li key={"rss" + r.feed + r.id}><span className={"tag2 " + (r.cvss >= 9 ? "hot" : "kisa")}>KNVD</span><ExtLink href={r.link}>{tx.title}</ExtLink>{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
   });
-  if (knvdDay.length > 6) rows.push(<li key="rssmore"><span className="tag2">KNVD</span><a className="muted" href="#knvd">그 외 {knvdDay.length - 6}건</a></li>);
+  if (knvdDay.length > 6) rows.push(<li key="rssmore"><span className="tag2">KNVD</span><a className="muted" href="#domestic">그 외 {knvdDay.length - 6}건</a></li>);
   // global intel: only entries that touch a KEV CVE or score 9+, the rest stay in the 해외 소식 tab
   const kevSet = new Set(data.kev.map((k) => k.id));
   const intelDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "intel");
@@ -277,7 +294,7 @@ function TimelineDay({ i }) {
     rows.push(<li key="urest"><span className="tag2">업데이트</span><span className="muted">{"그 외 " + restV.length + "곳: " + restV.slice(0, 8).join(", ") + (restV.length > 8 ? " 등" : "")}</span></li>);
   }
   const cd = data.critical.filter((c) => c.published === d);
-  const hotd = cd.filter((c) => isRce(c) && hasSig(c));
+  const hotd = cd.filter((c) => isRce(c) && hasSig(c) && !seen(c.id));
   if (cd.length) {
     rows.push(
       <li key="crit">
@@ -291,6 +308,7 @@ function TimelineDay({ i }) {
       </li>
     );
   }
+  if (inVerdict) rows.unshift(<li key="inv" className="tl-inv"><a href="#brief" onClick={(e) => { e.preventDefault(); document.getElementById("verdict")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>↑ 위 판정에 나온 {inVerdict}건</a></li>);
   return (
     <div className="tl-day">
       <div className="tl-date">{lab.md}<small>{(i === 0 ? "오늘 " : i === 1 ? "어제 " : "") + lab.wd + "요일"}</small></div>
@@ -299,11 +317,17 @@ function TimelineDay({ i }) {
   );
 }
 
-function Timeline() {
+// Today is open; the six days before fold into one "지난 6일" section.
+function Timeline({ covered }) {
   const { ready, loadMsg } = useApp();
+  if (!ready) return <div className="tl"><p className="muted">{loadMsg}</p></div>;
   return (
     <div className="tl">
-      {ready ? [0, 1, 2, 3, 4, 5, 6].map((i) => <TimelineDay key={i} i={i} />) : <p className="muted">{loadMsg}</p>}
+      <TimelineDay i={0} covered={covered} />
+      <details className="tl-older">
+        <summary>지난 6일 보기</summary>
+        {[1, 2, 3, 4, 5, 6].map((i) => <TimelineDay key={i} i={i} covered={covered} />)}
+      </details>
     </div>
   );
 }

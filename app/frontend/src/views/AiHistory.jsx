@@ -47,7 +47,8 @@ export function DevPoints({ sm }) {
 
 // The body of one briefing; shared by the "오늘" card and the history list.
 // devFirst: developer mode puts the developer section above the general points.
-export function SummaryBody({ sm, devFirst = false }) {
+// covered: ids already shown in the verdict; points made only of those shrink to one line.
+export function SummaryBody({ sm, devFirst = false, covered }) {
   return <>
     <p className="ai-head">{sm.headline}</p>
     {devFirst && <DevPoints sm={sm} />}
@@ -55,6 +56,14 @@ export function SummaryBody({ sm, devFirst = false }) {
       <ul className="ai-points">
         {sm.points.map((pt, i) => {
           const lv = LEVEL[pt.level] || LEVEL.info;
+          if (covered && pt.ids && pt.ids.length && pt.ids.every((id) => covered.has(id))) {
+            return (
+              <li key={i} className={lv[1] + " covered"}>
+                <span className="lv">{lv[0]}</span>
+                <div className="pt-body"><strong>{pt.title}</strong> <span className="muted small">위 판정에 포함 · {pt.ids.join(", ")}</span></div>
+              </li>
+            );
+          }
           return (
             <li key={i} className={lv[1]}>
               <span className="lv">{lv[0]}</span>
