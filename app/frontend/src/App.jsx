@@ -97,18 +97,25 @@ function ThemeButton() {
 }
 
 // ---------- sidebar
+// Menu badges: {view: {n, p}} where p is the period the number covers (shown next to it).
 function counts(data) {
   if (!data.meta) return {};
   const d7 = daysAgo(7), d14 = daysAgo(14), d30 = daysAgo(30);
   const grp = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f.group || "knvd"]));
+  const c = (n, p) => (n ? { n, p } : undefined);
   return {
-    kev: data.kev.length,
-    critical: data.critical.filter((c) => c.published >= d14).length,
-    upd: data.updates.filter((g) => g.date >= d30).length,
-    pkg: data.pkg.ghsa.length || "",
-    domestic: domesticItems(data).filter((n) => n.date >= d30).length || "",
-    intel: data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length || "",
+    kev: c(data.kev.length, (data.meta.windowKevDays || 90) + "일"),
+    critical: c(data.critical.filter((x) => x.published >= d14).length, "14일"),
+    upd: c(data.updates.filter((g) => g.date >= d30).length, "30일"),
+    pkg: c(data.pkg.ghsa.length, (data.pkg.ghsaDays || 30) + "일"),
+    domestic: c(domesticItems(data).filter((n) => n.date >= d30).length, "30일"),
+    intel: c(data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length, "7일"),
   };
+}
+
+function Cnt({ c }) {
+  if (!c) return null;
+  return <span className="cnt" title={"최근 " + c.p + " " + c.n + "건"}>{c.n}<small>{c.p}</small></span>;
 }
 
 function Sidebar() {
@@ -148,7 +155,7 @@ function Sidebar() {
           const first = viewsOf(g, mode)[0][0];
           return (
             <button key={g.key} className="tab" role="tab" type="button" aria-selected={tabKey === g.key} onClick={() => setView(first)}>
-              <Icon name={g.icon} /><span className="lbl">{g.label}</span>{c[first] !== undefined && c[first] !== "" && <span className="cnt">{c[first]}</span>}
+              <Icon name={g.icon} /><span className="lbl">{g.label}</span><Cnt c={c[first]} />
             </button>
           );
         })}
@@ -179,7 +186,7 @@ function SubNav() {
     <div className="seg refnav" role="group" aria-label={g.label}>
       {viewsOf(g, mode).map(([v, l]) => (
         <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>
-          {l}{c[v] !== undefined && c[v] !== "" && <span className="cnt">{c[v]}</span>}
+          {l}<Cnt c={c[v]} />
         </button>
       ))}
     </div>

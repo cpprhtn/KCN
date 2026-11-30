@@ -93,7 +93,8 @@ p{margin:0}
   display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;text-align:left;width:100%}
 .tab .ic{color:var(--muted)}
 .tab .lbl{flex:1;white-space:nowrap}
-.tab .cnt{font-size:11.5px;font-weight:600;background:var(--s2);color:var(--muted);border-radius:999px;padding:1px 8px;min-width:24px;text-align:center}
+.tab .cnt{font-size:11.5px;font-weight:600;background:var(--s2);color:var(--muted);border-radius:999px;padding:1px 8px;min-width:24px;text-align:center;white-space:nowrap}
+.cnt small{font-size:10px;font-weight:500;opacity:.8;margin-left:3px}
 .tab .cnt:empty{display:none}
 .tab:hover{background:var(--s1)}
 .tab[aria-selected="true"]{background:var(--s3);font-weight:600}
@@ -358,13 +359,16 @@ pre{background:var(--hero);color:var(--hero-ink);border-radius:var(--r-m);paddin
   .app{grid-template-columns:232px minmax(0,1fr)}
   .main{padding:22px 22px 28px}
   .search{max-width:none}
-  .fresh{display:none}
+  .fresh{font-size:12px;padding:4px 10px}
 }
 @media (max-width:860px){
   body{padding:0}
   .app{display:flex;flex-direction:column;border-radius:0;box-shadow:none;min-height:100vh}
   .topbar{border-radius:0;padding:10px 14px;gap:10px;flex-wrap:wrap;position:static}
   .search{order:5;flex-basis:100%;margin:0;height:42px}
+  /* phones: data time on its own line under the search box, never hidden (a stale warning must be seen) */
+  .fresh{order:6;flex-basis:100%;justify-content:flex-start;background:transparent;padding:0 2px;white-space:normal}
+  .fresh.stale{background:var(--exploit-bg);padding:6px 10px}
   .btn.tonal span{display:none}
   .btn.tonal{padding:9px 11px}
   .sidebar{display:contents}
@@ -374,7 +378,6 @@ pre{background:var(--hero);color:var(--hero-ink);border-radius:var(--r-m);paddin
   .tab{width:auto;flex:none;padding:7px 14px;gap:8px;background:var(--s1);font-size:14px}
   .tab .ic{width:18px;height:18px}
   .tabs.tfade{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
-  .watch{order:2;margin:12px 14px 0;border-top:0;background:var(--s1);border-radius:var(--r-l);padding:14px 16px}
   .fresh-sub{order:2;margin:12px 14px 0}
   .main{order:3;border-left:0;padding:18px 14px 28px}
   .gloss{order:4;margin:0 14px 16px;border-top:0;background:var(--s1);border-radius:var(--r-l);padding:14px 16px}
