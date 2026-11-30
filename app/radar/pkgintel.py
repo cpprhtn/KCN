@@ -42,8 +42,11 @@ POPULAR = {
 POPULAR = {e: {n.lower() for n in names} for e, names in POPULAR.items()}
 _ORDERED = {e: sorted(names) for e, names in POPULAR.items()}  # deterministic match order
 
-COMPROMISE_RE = re.compile(r"compromis|hijack|account takeover|takeover of the maintainer|maintainer account|"
-                           r"legitimate package|stolen (npm|pypi )?token|탈취", re.I)
+# Every OSV malicious record says the machine "should be considered fully compromised", so the bare word means
+# nothing here; only phrases about the package or its maintainer being taken over count.
+COMPROMISE_RE = re.compile(r"(maintainer|account|publisher|author|token|credential)s?\W+(\w+\W+){0,4}(was|were|been|got)\W+(\w+\W+){0,2}"
+                           r"(compromised|hijacked|stolen|taken over)|compromised (maintainer|account|npm token|credentials|version|release)|"
+                           r"hijack|account takeover|takeover of the maintainer|legitimate package (was|has been)|탈취", re.I)
 SCOPE_RE = re.compile(r"^@[^/]+/")
 TAIL_RE = re.compile(r"([-_.]?(v?\d+([.-]\d+)*|latest|beta|alpha|test|dev|pro|new))+$", re.I)
 
@@ -110,7 +113,9 @@ def imitates(eco, name):
 def classify(eco, name, text=""):
     """-> (kind, target)"""
     n = (name or "").lower()
-    if n in POPULAR.get(eco, ()) or COMPROMISE_RE.search(text or ""):
+    # the record text repeats the package name; a name like "x-hijack-poc" must not count as a hijack report
+    prose = re.sub(re.escape(name), " ", text, flags=re.I) if name and text else (text or "")
+    if n in POPULAR.get(eco, ()) or COMPROMISE_RE.search(prose):
         return "compromised", n if n in POPULAR.get(eco, ()) else ""
     t = imitates(eco, name or "")
     if t:

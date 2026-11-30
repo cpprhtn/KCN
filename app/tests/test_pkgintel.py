@@ -31,3 +31,13 @@ def test_parse_dev_points():
     assert "GHSA-zzzz" not in dp[0]["text"] and "CVE-2026-0002" in dp[0]["text"]
     assert dp[0]["pkgs"] == ["npm:next"]
     assert summary.parse(raw.replace(',"dev_points"', ',"x"'), set())["dev_points"] == []
+
+
+def test_osv_boilerplate_is_not_a_hijack():
+    boiler = ("Malicious code in foo (npm)\n---\n_-= Per source details. Do not edit below this line.=-_\n"
+              "Any computer that has this package installed or running should be considered fully compromised. "
+              "All secrets and keys stored on that computer should be rotated immediately from a different computer.")
+    assert pkgintel.classify("npm", "totally-unrelated-thing", boiler) == ("other", "")
+    assert pkgintel.classify("npm", "x", "The maintainer's npm account was compromised and 2.1.0 published")[0] == "compromised"
+    assert pkgintel.classify("npm", "x", "versions published with a stolen token after the account was hijacked")[0] == "compromised"
+    assert pkgintel.classify("npm", "x3r0day-bunnyhijack-poc", "Malicious code in x3r0day-bunnyhijack-poc (npm)")[0] != "compromised"
