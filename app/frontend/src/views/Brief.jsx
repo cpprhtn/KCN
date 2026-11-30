@@ -10,21 +10,88 @@ import { slotLabel, SummaryBody } from "./AiHistory.jsx";
 import { groupOf, leadOf, rssText } from "./Knvd.jsx";
 
 export default function Brief() {
+  const { mode } = useApp();
+  const week = (
+    <div className="panel brief" key="week">
+      <div className="brief-top"><h2>이번 주 새로 생긴 것</h2><span className="muted small">최근 7일, 날짜별로 새로 나온 것만 모았습니다.</span></div>
+      <Timeline />
+    </div>
+  );
+  if (mode === "dev") {
+    // developers: my project and packages first, the security-ops verdict after
+    return (
+      <section id="v-brief">
+        <div className="page-head"><h1>오늘</h1><p>내 프로젝트에 쓰는 패키지·프레임워크에 생긴 문제부터 보여 줍니다.</p></div>
+        <DevStart />
+        <MineCard />
+        <AiCard devFirst />
+        <DevPackages />
+        <Verdict />
+        {week}
+        <div className="next">
+          <a className="next-card" href="#pkg"><span className="muted small">목록 보기</span><span className="next-t">패키지 전체 <Icon name="arrow" /></span></a>
+          <a className="next-card" href="#kev"><span className="muted small">목록 보기</span><span className="next-t">실제 악용 전체 <Icon name="arrow" /></span></a>
+        </div>
+      </section>
+    );
+  }
   return (
     <section id="v-brief">
       <div className="page-head"><h1>오늘</h1><p>실제 공격에 쓰이고 있는 것과 바로 위험한 것부터 보여 줍니다.</p></div>
       <Verdict />
       <MineCard />
       <AiCard />
-      <div className="panel brief">
-        <div className="brief-top"><h2>이번 주 새로 생긴 것</h2><span className="muted small">최근 7일, 날짜별로 새로 나온 것만 모았습니다.</span></div>
-        <Timeline />
-      </div>
+      {week}
       <div className="next">
         <a className="next-card" href="#kev"><span className="muted small">목록 보기</span><span className="next-t">실제 악용 전체 <Icon name="arrow" /></span></a>
         <a className="next-card" href="#upd"><span className="muted small">목록 보기</span><span className="next-t">제품 업데이트 <Icon name="arrow" /></span></a>
       </div>
     </section>
+  );
+}
+
+// ---------- developer mode
+function DevStart() {
+  return (
+    <a className="panel dev-start" href="#scan">
+      <span className="dev-start-t">내 프로젝트가 영향받는지 바로 확인 <Icon name="arrow" /></span>
+      <span className="muted small">package.json, package-lock.json, requirements.txt, pyproject.toml, go.mod를 붙여넣으면 최근 고위험 취약점·악성 패키지와 대조합니다. 파일은 브라우저 밖으로 나가지 않습니다.</span>
+    </a>
+  );
+}
+
+// Last 7 days of package advisories that matter most (KEV, then Critical) and the notable malicious packages.
+function DevPackages() {
+  const { data, ready } = useApp();
+  const since = daysAgo(7);
+  const rows = useMemo(() => {
+    if (!ready) return { adv: [], mal: [] };
+    const adv = (data.pkg.ghsa || []).filter((x) => x.pub >= since && (x.kev || x.sev === "C"))
+      .sort((a, b) => (b.kev ? 1 : 0) - (a.kev ? 1 : 0) || (b.epss || 0) - (a.epss || 0) || (a.pub < b.pub ? 1 : -1));
+    const mal = (data.pkg.mal || []).filter((m) => m.pub >= since && (m.k === "compromised" || (m.k === "typosquat" && !m.fam)));
+    return { adv, mal };
+  }, [data, ready, since]);
+  if (!ready || (!rows.adv.length && !rows.mal.length)) return null;
+  return (
+    <div className="panel">
+      <div className="brief-top"><h2>이번 주 패키지 경보</h2><span className="muted small">최근 7일 GitHub 보안 권고 중 실제 악용·Critical과, 유명 패키지를 노린 악성 패키지</span></div>
+      <ul className="tl-items">
+        {rows.mal.slice(0, 5).map((m) => (
+          <li key={m.id}><span className="tag2 exploit">악성 패키지</span><ExtLink href={"https://osv.dev/vulnerability/" + encodeURIComponent(m.id)} className="prod">{m.n}</ExtLink>
+            <span className="muted">{m.e}{m.t ? " · " + m.t + " 이름 흉내" : m.k === "compromised" ? " · 계정 탈취 의심" : ""}</span></li>
+        ))}
+        {rows.adv.slice(0, 8).map((x) => (
+          <li key={x.id}>
+            <span className={"tag2 " + (x.kev ? "exploit" : "info")}>{x.kev ? "실제 악용" : "Critical"}</span>
+            <span className="prod">{(x.p || []).map((p) => p.n).join(", ")}</span>
+            <span className="muted">{(koOf(data, x.id) || x.s || "").slice(0, 120)}</span>
+            {(x.p || [])[0] && (x.p[0].fix || []).length > 0 && <span className="b plain mono">{x.p[0].fix[0]} 이상</span>}
+            {x.cve ? <CveLink id={x.cve} /> : <ExtLink href={"https://github.com/advisories/" + encodeURIComponent(x.id)} className="cve">{x.id}</ExtLink>}
+          </li>
+        ))}
+      </ul>
+      {rows.adv.length > 8 && <a className="muted small" href="#pkg">그 외 {rows.adv.length - 8}건은 패키지 목록에서 →</a>}
+    </div>
   );
 }
 
@@ -68,7 +135,7 @@ function VRow({ pill, pillText, it, kind }) {
 }
 
 function Verdict() {
-  const { data, ready, loadMsg, done, summary, stack, mine } = useApp();
+  const { data, ready, loadMsg, done, summary, stack, mine, mode } = useApp();
   const v = useMemo(() => (ready ? computeVerdict(data, done) : null), [data, ready, done]);
   const [flashMsg, flash] = useFlash();
   const [fallback, setFallback] = useState(null);
@@ -76,7 +143,7 @@ function Verdict() {
   const onCopy = () => {
     const hits = stackSize(stack) ? stackHits(data, mine, done) : [];
     const sm = summary && summary.status === "ok" ? summary : null;
-    const text = v ? reportText(data, v, { summary: sm, hits }) : ""; if (!text) return;
+    const text = v ? reportText(data, v, { summary: sm, hits, mode }) : ""; if (!text) return;
     const fb = () => { setFallback(text); flash("아래에서 복사하세요"); };
     copyText(text).then(() => { setFallback(null); flash("복사했습니다"); }, fb);
   };
@@ -111,7 +178,7 @@ function Verdict() {
 }
 
 // ---------- latest AI summary (ChatGPT)
-function AiCard() {
+function AiCard({ devFirst = false }) {
   const { summary: sm } = useApp();
   if (!sm || sm.status !== "ok" || !sm.headline) return null;
   const at = new Date(sm.generatedAt);
@@ -122,7 +189,7 @@ function AiCard() {
         <span className="ai-label"><Icon name="spark" />AI 요약{sm.slot ? " · " + slotLabel(sm.slot) : ""}</span>
         <span className="ai-meta">{(stale ? sm.date + " 요약 · " : "") + at.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) + " 작성"}</span>
       </div>
-      <SummaryBody sm={sm} />
+      <SummaryBody sm={sm} devFirst={devFirst} />
       <p className="ai-note">KEV·CVE·KISA·KNVD와 해외 정부·제조사·익스플로잇·보안 뉴스, EPSS까지 수집한 데이터만 보고 ChatGPT가 분석한 요약입니다(매일 7시·12시·19시). 조치 전에 원문과 벤더 공지를 확인하세요. <a href="#ai">지난 요약 보기 →</a></p>
     </div>
   );

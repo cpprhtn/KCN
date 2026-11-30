@@ -1,8 +1,28 @@
-// Static guide, unchanged from the original page.
+import { useApp } from "../lib/AppContext.jsx";
+
+// For people building services with npm/PyPI packages and AI coding tools.
+function DevRoutine() {
+  return (
+    <div className="sg dev-routine">
+      <h3>개발자·바이브코더용</h3>
+      <ol className="steps">
+        <li><div><h3>의존성 경보를 자동으로 받기</h3><p>GitHub 저장소라면 Settings → Code security에서 Dependabot alerts와 security updates를 켭니다. 취약한 패키지가 생기면 PR이 자동으로 올라옵니다.</p></div></li>
+        <li><div><h3>lockfile을 커밋하고 그걸로 검사</h3><p>package-lock.json·pnpm-lock.yaml·poetry.lock·uv.lock을 저장소에 넣어 두면 실제 설치 버전이 고정됩니다. 이 사이트의 "내 프로젝트 검사"도 lockfile을 넣었을 때 가장 정확합니다.</p></div></li>
+        <li><div><h3>배포 전 5분 점검</h3><p><code>npm audit</code> 또는 <code>pip-audit</code>, 그리고 <code>osv-scanner scan -r .</code>를 돌립니다. AI가 추가한 패키지는 이름 철자와 다운로드 수를 한 번 확인하세요(가짜 이름 패키지가 많습니다).</p></div></li>
+        <li><div><h3>키가 새면 바로 교체</h3><p>.env를 실수로 커밋했거나 악성 패키지를 설치했다면 OpenAI·Supabase·AWS·GitHub 키를 즉시 폐기하고 새로 발급합니다. 저장소 기록에서 지우는 것만으로는 부족합니다.</p></div></li>
+        <li><div><h3>쓰는 프레임워크는 "내 스택"에</h3><p>Next.js·FastAPI·Supabase처럼 직접 쓰는 것을 등록해 두면 "오늘" 화면과 목록에 해당 항목이 따로 표시됩니다.</p></div></li>
+      </ol>
+    </div>
+  );
+}
+
+// Static guide; developer mode shows the developer routine first.
 export default function Routine() {
+  const { mode } = useApp();
   return (
       <section id="v-routine">
           <div className="page-head"><h1>대응 루틴</h1><p>매일·매주 무엇을 보면 되는지 정리했습니다.</p></div>
+          {mode === "dev" && <div className="cols2"><DevRoutine /></div>}
           <div className="cols2">
             <div className="sg">
               <h3>보안 담당자용</h3>
@@ -24,6 +44,7 @@ export default function Routine() {
               </ol>
             </div>
           </div>
+          {mode !== "dev" && <div className="cols2"><DevRoutine /></div>}
           <div className="cols2">
             <div className="sg"><h3>KEV 신규 항목만 뽑기</h3>
       <pre>{"# 최근 7일 추가된 KEV\ncurl -s https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json \\\n| jq -r --arg d \"$(date -d '-7 day' +%F)\" \\\n  '.vulnerabilities[] | select(.dateAdded >= $d)\n   | \"\\(.dateAdded) \\(.cveID) \\(.vendorProject) \\(.product)\"'"}</pre>

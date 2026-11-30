@@ -57,8 +57,8 @@ const hitTitle = (h) => {
 };
 
 // "오늘" card: what in the recent data touches my stack. Without a stack it offers to set one up.
-export function MineCard({ mode = "sec" }) {
-  const { data, ready, stack, mine, done, setView, setStackOnly } = useApp();
+export function MineCard() {
+  const { data, ready, stack, mine, done, setView, setStackOnly, mode } = useApp();
   const hits = useMemo(() => (ready && stackSize(stack) ? stackHits(data, mine, done) : []), [data, ready, stack, mine, done]);
   const [edit, setEdit] = useState(false);
   if (!ready) return null;

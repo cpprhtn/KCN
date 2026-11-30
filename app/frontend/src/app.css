@@ -469,3 +469,15 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 .item.fam .chips{margin-top:8px;max-height:220px;overflow:auto}
 .item.fam .chip{padding:3px 10px;text-decoration:none;color:var(--ink)}
 .ai-copy{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}
+
+/* ---------- 모드 · 그룹 메뉴 */
+.seg.mode button{font-size:13px;padding:6px 12px}
+.refnav button .cnt{font-size:11px;font-weight:600;background:var(--s2);color:var(--muted);border-radius:999px;padding:0 7px;margin-left:6px}
+.refnav button[aria-pressed="true"] .cnt{background:var(--hero);color:var(--hero-ink)}
+.dev-start{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);background:var(--hero);color:var(--hero-ink)}
+.dev-start .muted{color:var(--hero-muted)}
+.dev-start-t{font-size:18px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.dev-start:hover{filter:brightness(1.05)}
+.dev-routine{grid-column:1/-1}
+@media (max-width:860px){.top-actions .seg.mode{order:-1}}
+.refnav{max-width:100%;overflow-x:auto;scrollbar-width:thin}

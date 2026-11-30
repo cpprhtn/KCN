@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { REF_VIEWS, useApp } from "./lib/AppContext.jsx";
+import { useApp } from "./lib/AppContext.jsx";
+import { GROUPS, groupOf, viewsOf } from "./lib/nav.js";
 import { CVE_ID } from "./lib/search.js";
 import { domesticItems } from "./lib/domestic.js";
 import { daysAgo, LS } from "./lib/util.js";
@@ -50,7 +51,7 @@ function TopBar() {
         <Icon name="search" />
         <input type="search" placeholder="CVE 번호, 제품, 패키지 이름으로 전체 찾기" aria-label="전체 검색" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
       </form>
-      <div className="top-actions"><ThemeButton /></div>
+      <div className="top-actions"><ModeSwitch /><ThemeButton /></div>
     </header>
   );
 }
@@ -65,6 +66,17 @@ function Fresh() {
       <span className="dot" aria-hidden="true" />
       <span>{s + " 기준" + (hrs > 36 ? " · 갱신이 " + Math.floor(hrs / 24) + "일째 멈춰 있습니다" : "")}</span>
     </span>
+  );
+}
+
+// 보안 운영 / 개발자: changes what "오늘" leads with, the menu order and how terms are worded.
+function ModeSwitch() {
+  const { mode, setMode } = useApp();
+  return (
+    <div className="seg mode" role="group" aria-label="보기 방식">
+      <button type="button" aria-pressed={mode === "sec"} onClick={() => setMode("sec")} title="KEV·경계 장비·국내 공지 중심">보안 운영</button>
+      <button type="button" aria-pressed={mode === "dev"} onClick={() => setMode("dev")} title="패키지·프레임워크·내 프로젝트 중심, 쉬운 말">개발자</button>
+    </div>
   );
 }
 
@@ -84,19 +96,6 @@ function ThemeButton() {
 }
 
 // ---------- sidebar
-const TABS = [
-  ["brief", "today", "오늘"],
-  ["kev", "flame", "실제 악용"],
-  ["domestic", "flag", "국내 공지"],
-  ["intel", "globe", "해외 소식"],
-  ["upd", "update", "제품 업데이트"],
-  ["pkg", "box", "패키지"],
-  ["scan", "search", "내 프로젝트 검사"],
-  ["critical", "shield", "고위험 신규"],
-  ["ai", "spark", "AI 요약 기록"],
-  ["sources", "book", "자료", "insights"],
-];
-
 function counts(data) {
   if (!data.meta) return {};
   const d7 = daysAgo(7), d14 = daysAgo(14), d30 = daysAgo(30);
@@ -112,10 +111,11 @@ function counts(data) {
 }
 
 function Sidebar() {
-  const { data, view, setView } = useApp();
+  const { data, view, setView, mode } = useApp();
   const nav = useRef(null);
   const [fade, setFade] = useState(false);
-  const tabKey = REF_VIEWS.includes(view) ? "insights" : view;
+  const cur = groupOf(view);
+  const tabKey = cur ? cur.key : "";
   const c = counts(data);
 
   // Phones: the tab row scrolls sideways; fade the edge and keep the selected tab in view.
@@ -143,11 +143,14 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <nav ref={nav} className={"tabs side-nav" + (fade ? " tfade" : "")} role="tablist" aria-label="보기">
-        {TABS.map(([v, icon, label, key]) => (
-          <button key={v} className="tab" role="tab" type="button" aria-selected={tabKey === (key || v)} onClick={() => setView(v)}>
-            <Icon name={icon} /><span className="lbl">{label}</span>{c[v] !== undefined && c[v] !== "" && <span className="cnt">{c[v]}</span>}
-          </button>
-        ))}
+        {GROUPS.map((g) => {
+          const first = viewsOf(g, mode)[0][0];
+          return (
+            <button key={g.key} className="tab" role="tab" type="button" aria-selected={tabKey === g.key} onClick={() => setView(first)}>
+              <Icon name={g.icon} /><span className="lbl">{g.label}</span>{c[first] !== undefined && c[first] !== "" && <span className="cnt">{c[first]}</span>}
+            </button>
+          );
+        })}
       </nav>
       <details className="side-group gloss">
         <summary>용어가 낯설다면</summary>
@@ -169,17 +172,27 @@ function Sidebar() {
 }
 
 // ---------- main
-const REF_NAV = [["sources", "정보원"], ["routine", "대응 루틴"], ["insights", "인사이트"]];
+function SubNav() {
+  const { data, view, setView, mode } = useApp();
+  const g = groupOf(view);
+  if (!g || g.views.length < 2) return null;
+  const c = counts(data);
+  return (
+    <div className="seg refnav" role="group" aria-label={g.label}>
+      {viewsOf(g, mode).map(([v, l]) => (
+        <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>
+          {l}{c[v] !== undefined && c[v] !== "" && <span className="cnt">{c[v]}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Main() {
-  const { view, param, setView } = useApp();
+  const { view, param } = useApp();
   return (
     <main className="main" id="main">
-      {REF_VIEWS.includes(view) && (
-        <div className="seg refnav" role="group" aria-label="자료 종류">
-          {REF_NAV.map(([v, l]) => <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>{l}</button>)}
-        </div>
-      )}
+      <SubNav />
       {view === "brief" && <Brief />}
       {view === "ai" && <AiHistory />}
       {(view === "kev" || view === "critical") && <ListView key={view} kind={view} />}

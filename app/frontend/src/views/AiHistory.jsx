@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icon.jsx";
+import { useApp } from "../lib/AppContext.jsx";
 import { CopyFallback, CveLink, ExtLink, PageHead, useFlash } from "../components/common.jsx";
 import { summaryText } from "../lib/report.js";
 import { copyText } from "../lib/util.js";
@@ -76,10 +77,10 @@ export function SummaryBody({ sm, devFirst = false }) {
 }
 
 // Copy one briefing as plain text (for a report or a chat message).
-function CopySummary({ sm }) {
+function CopySummary({ sm, mode }) {
   const [msg, flash] = useFlash();
   const [fb, setFb] = useState(null);
-  const text = summaryText(sm);
+  const text = summaryText(sm, mode);
   if (!text) return null;
   return (
     <div className="ai-copy">
@@ -94,6 +95,7 @@ const dayTitle = (iso) => new Date(iso).toLocaleDateString("ko-KR", { timeZone: 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
 
 export default function AiHistory() {
+  const { mode } = useApp();
   const [st, setSt] = useState({ items: [], more: true, busy: false, err: "", loaded: false });
 
   const load = useCallback((before) => {
@@ -129,8 +131,8 @@ export default function AiHistory() {
                 <span className="ai-meta">{timeOf(sm.at)} 작성{sm.quiet ? " · 새 항목 없음" : ""}</span>
                 <span className="ai-sum">{sm.headline}</span>
               </summary>
-              <SummaryBody sm={sm} />
-              <CopySummary sm={sm} />
+              <SummaryBody sm={sm} devFirst={mode === "dev"} />
+              <CopySummary sm={sm} mode={mode} />
             </details>
           ))}
         </div>
