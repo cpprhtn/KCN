@@ -1,6 +1,6 @@
 """KISA 보호나라 보안공지 scraper.
 
-fetch() returns [{"title", "date", "url"}] (the shape collect.kisa_norm expects), or None when nothing could be read.
+fetch() returns [{"title", "date", "url"}] (the shape collect.kisa_notices.kisa_norm expects), or None when nothing could be read.
 The list page is server-rendered: a <table> with 번호 | 제목(link to view.do?...nttId=N) | 조회수 | 첨부 | 게시일.
 
 fetch_detail(url) reads one notice (view.do). Its body sits in <div class="content_html"> and uses the same

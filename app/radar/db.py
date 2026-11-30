@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS kv_state (
     value       jsonb NOT NULL,
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
--- KEV enrichment cache: one row per KEV CVE, positional array (see collect.KCACHE_LEN)
+-- KEV enrichment cache: one row per KEV CVE, positional array (see collect.kev.KCACHE_LEN)
 CREATE TABLE IF NOT EXISTS kev_cache (
     cve_id  text PRIMARY KEY,
     row     jsonb NOT NULL
