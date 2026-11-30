@@ -91,7 +91,7 @@ function Item({ it, kind }) {
   if (kev) {
     if (it.ransomware === "Known") badges.push(<Badge key="rw" cls="rw">랜섬웨어에 쓰임</Badge>);
     if (it.forensic) badges.push(<Badge key="fo" cls="rw">침해 흔적도 점검</Badge>);
-    if (it.lagDays != null && it.lagDays <= 7) badges.push(<Badge key="lag" cls="kev">{lt}</Badge>);
+    if (it.lagDays != null && it.lagDays <= 7) badges.push(<Badge key="lag" cls="info">{lt}</Badge>);
   } else {
     if (it.kev) badges.push(<Badge key="kev" cls="rw">실제 악용</Badge>);
     else if (it.exploitation === "active") badges.push(<Badge key="act" cls="rw">악용 확인</Badge>);
@@ -113,7 +113,7 @@ function Item({ it, kind }) {
 
   return (
     <li className={"item " + (kev ? "is-kev" : "is-crit") + (done[it.id] ? " done" : "")}>
-      <div className={"score " + (kev ? "kev" : "crit")}>
+      <div className={"score " + (kev || it.kev || it.exploitation === "active" ? "kev" : isPoc(it) ? "poc" : "crit")}>
         {kev ? <><b>악용</b><span>{it.score != null ? "CVSS " + Number(it.score).toFixed(1) : "점수 없음"}</span></>
              : <><b>{Number(it.score).toFixed(1)}</b><span>CVSS</span></>}
       </div>

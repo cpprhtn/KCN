@@ -155,6 +155,7 @@ function Sidebar() {
       <details className="side-group gloss">
         <summary>용어가 낯설다면</summary>
         <dl>
+          <div className="legend"><dt>색이 뜻하는 것</dt><dd><span className="b kev">빨강</span> 실제 악용·악성 패키지 · <span className="b poc">주황</span> 공격 코드(PoC) 공개 · <span className="b crit-n">진한 회색</span> 점수만 높음 · <span className="b info">회색</span> 참고 정보·번역 상태</dd></div>
           <div><dt>실제 악용 (KEV)</dt><dd>미국 CISA가 "실제 공격에 쓰였다"고 확인한 취약점 목록. 점수와 상관없이 가장 먼저 처리합니다.</dd></div>
           <div><dt>CVSS 점수</dt><dd>0~10점 심각도. 9.0 이상이 Critical. 점수가 높아도 실제 공격이 없을 수 있고, 반대도 있습니다.</dd></div>
           <div><dt>PoC 공개</dt><dd>공격 방법을 보여 주는 코드가 공개됨. 곧 실제 공격으로 이어지기 쉽습니다.</dd></div>

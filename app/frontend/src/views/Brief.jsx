@@ -210,12 +210,12 @@ function AiCard({ devFirst = false, covered }) {
 }
 
 // ---------- weekly timeline
-const EVL = { crit_active: ["악용 새로 확인", "hot"], crit_poc: ["PoC 새로 공개", "kev"], kev_ransomware: ["랜섬웨어 사용 확인", "hot"] };
+const EVL = { crit_active: ["악용 새로 확인", "hot"], crit_poc: ["PoC 새로 공개", "poc"], kev_ransomware: ["랜섬웨어 사용 확인", "hot"] };
 const prodOf = (e) => [e.vendor, e.product].filter(Boolean).join(" · ");
 
 function PocLines({ pocs }) {
   if (!pocs.length) return null;
-  const line = (e) => <li key={"poc" + e.id}><span className="tag2 kev">PoC 새로 공개</span><CveLink id={e.id} /><span className="prod">{prodOf(e)}</span></li>;
+  const line = (e) => <li key={"poc" + e.id}><span className="tag2 poc">PoC 새로 공개</span><CveLink id={e.id} /><span className="prod">{prodOf(e)}</span></li>;
   if (pocs.length <= 3) return pocs.map(line);
   const byV = {};
   pocs.forEach((e) => { const v = e.vendor || "기타"; (byV[v] = byV[v] || []).push(e); });
@@ -224,7 +224,7 @@ function PocLines({ pocs }) {
     <li>
       <details className="poc">
         <summary>
-          <span className="tag2 kev">PoC 새로 공개</span>
+          <span className="tag2 poc">PoC 새로 공개</span>
           {" " + pocs.length + "건 · " + vs.slice(0, 3).map((v) => v + " " + byV[v].length).join(", ") + (vs.length > 3 ? " 외 " + (vs.length - 3) + "곳" : "")}
         </summary>
         {vs.map((v) => {
@@ -270,7 +270,7 @@ function TimelineDay({ i, covered }) {
   const knvdDay = data.rss.items.filter((r) => r.date === d && groupOf(data, r) === "knvd" && !seen("rss:" + r.feed + ":" + r.id));
   knvdDay.slice(0, 6).forEach((r) => {
     const tx = rssText(data, r);
-    rows.push(<li key={"rss" + r.feed + r.id}><span className={"tag2 " + (r.cvss >= 9 ? "hot" : "kisa")}>KNVD</span><ExtLink href={r.link}>{tx.title}</ExtLink>{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
+    rows.push(<li key={"rss" + r.feed + r.id}><span className="tag2 kisa">KNVD</span><ExtLink href={r.link}>{tx.title}</ExtLink>{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
   });
   if (knvdDay.length > 6) rows.push(<li key="rssmore"><span className="tag2">KNVD</span><a className="muted" href="#domestic">그 외 {knvdDay.length - 6}건</a></li>);
   // global intel: only entries that touch a KEV CVE or score 9+, the rest stay in the 해외 소식 tab
@@ -280,7 +280,7 @@ function TimelineDay({ i, covered }) {
   intelKey.forEach((r) => {
     const tx = rssText(data, r);
     const hit = r.cves.filter((c) => kevSet.has(c)).length;
-    rows.push(<li key={"intel" + r.feed + r.id}><span className={"tag2 " + (hit ? "kev" : "hot")}>해외</span><ExtLink href={r.link}>{tx.title}</ExtLink>{hit > 0 && <Badge cls="rw">KEV {hit}건</Badge>}{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
+    rows.push(<li key={"intel" + r.feed + r.id}><span className={"tag2 " + (hit ? "kev" : "kisa")}>해외</span><ExtLink href={r.link}>{tx.title}</ExtLink>{hit > 0 && <Badge cls="rw">KEV {hit}건</Badge>}{r.cvss != null && <Badge cls="plain">CVSS {r.cvss}</Badge>}</li>);
   });
   if (intelDay.length > intelKey.length) rows.push(<li key="intelmore"><span className="tag2">해외</span><a className="muted" href="#intel">해외 소식 {intelKey.length ? "그 외 " : ""}{intelDay.length - intelKey.length}건</a></li>);
   const ud = data.updates.filter((g) => g.date === d);
@@ -298,7 +298,7 @@ function TimelineDay({ i, covered }) {
   if (cd.length) {
     rows.push(
       <li key="crit">
-        <span className={"tag2" + (hotd.length ? " hot" : "")}>신규 Critical</span>
+        <span className={"tag2" + (hotd.length ? " poc" : "")}>신규 Critical</span>
         {cd.length + "건 공개" + (hotd.length ? ", 그중 즉시 위험 " + hotd.length + "건: " : "")}
         {hotd.slice(0, 2).map((c, j) => {
           const nm = [c.product, c.vendor].filter((v) => v && v !== "n/a")[0] || "";

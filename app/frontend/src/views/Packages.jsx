@@ -143,7 +143,7 @@ function PkgItem({ it, adv }) {
   const cmds = adv ? it.p.flatMap(pkgCmds).slice(0, 2) : [];
   return (
     <li className={"item" + (done[key] ? " done" : "")}>
-      <div className={"score " + (adv && it.sev !== "C" ? "kev" : "crit")}><b>{adv ? (it.sev === "C" ? "CRIT" : "HIGH") : "MAL"}</b><span>{mmdd(it.pub)}</span></div>
+      <div className={"score " + (!adv || it.kev ? "kev" : it.sev === "C" ? "crit" : "info")}><b>{adv ? (it.sev === "C" ? "CRIT" : "HIGH") : "MAL"}</b><span>{mmdd(it.pub)}</span></div>
       <div className="body">
         <div className="line1">
           {adv ? <>

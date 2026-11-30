@@ -53,7 +53,7 @@ function Group({ g, done }) {
   const items = g.items || [];
   return (
     <li className={"item" + (done ? " done" : "")}>
-      <div className={"score " + (g.maxScore >= 9 ? "crit" : "kev")}><b>{g.maxScore.toFixed(1)}</b><span>최고점</span></div>
+      <div className={"score " + (g.kev.length ? "kev" : g.exploited.length ? "poc" : g.maxScore >= 9 ? "crit" : "info")}><b>{g.maxScore.toFixed(1)}</b><span>최고점</span></div>
       <div className="body">
         <div className="line1">
           <span className="prod">{g.vendor} 보안 업데이트</span>
