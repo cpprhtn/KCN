@@ -147,9 +147,14 @@ const GROUP = {
     id: "v-knvd", title: "KNVD", kindSeg: false,
     head: "KISA 보안취약점 정보포털(KNVD)의 보안공지와 국내 공개 취약점입니다. RSS를 주기적으로 읽어 모두 데이터베이스에 쌓습니다.",
   },
+  // 해외 권고 is split by trust level: official advisories (actionable) vs research and news (early signal, verify first)
   intel: {
-    id: "v-intel", title: "해외 소식", kindSeg: true,
-    head: "해외 정부·CERT(CISA, CERT-EU, JVN), 제조사 PSIRT(Microsoft, Cisco, Fortinet, Palo Alto), 익스플로잇·연구(ZDI, Exploit-DB, watchTowr), 보안 뉴스를 모아 둔 곳입니다. 모두 데이터베이스에 쌓이고 하루 3번 AI 요약의 입력이 됩니다.",
+    id: "v-intel", title: "해외 공식 권고", kindSeg: true, kinds: ["gov", "vendor"],
+    head: "정부·CERT(CISA, CERT-EU, JVN)와 제조사 PSIRT(Microsoft, Cisco, Fortinet, Palo Alto)가 직접 낸 보안 권고입니다. 조치 근거로 쓸 수 있는 원문입니다.",
+  },
+  news: {
+    id: "v-news", title: "연구·뉴스", kindSeg: true, kinds: ["exploit", "news"],
+    head: "익스플로잇·취약점 연구(ZDI, Exploit-DB, watchTowr)와 보안 뉴스입니다. 공식 발표보다 빠를 때가 많지만, 조치 전에 공식 권고나 KEV로 다시 확인하세요.",
   },
 };
 
@@ -163,7 +168,7 @@ export function FeedView({ group }) {
   const [shown, setShown] = useState(STEP);
   const [older, setOlder] = useState({ items: [], more: true, busy: false, err: "" });
 
-  const feeds = useMemo(() => (data.rss.feeds || []).filter((f) => (f.group || "knvd") === group), [data.rss.feeds, group]);
+  const feeds = useMemo(() => (data.rss.feeds || []).filter((f) => (f.group || "knvd") === (g.kinds ? "intel" : group) && (!g.kinds || g.kinds.includes(f.kind || "news"))), [data.rss.feeds, group, g.kinds]);
   const names = useMemo(() => new Set(feeds.map((f) => f.name)), [feeds]);
   const kindOf = useMemo(() => Object.fromEntries(feeds.map((f) => [f.name, f.kind])), [feeds]);
   const kinds = Object.keys(KIND).filter((k) => feeds.some((f) => f.kind === k));
@@ -186,7 +191,7 @@ export function FeedView({ group }) {
   // Everything older than the snapshot lives only in the database: page through /api/rss.
   const loadOlder = () => {
     const last = arr[arr.length - 1];
-    const p = new URLSearchParams({ limit: "50", group });
+    const p = new URLSearchParams({ limit: "50", group: g.kinds ? "intel" : group });
     if (feed !== "all") p.set("feed", feed);
     if (last) p.set("before", last.at);
     if (qq) p.set("q", q.trim());
@@ -198,7 +203,7 @@ export function FeedView({ group }) {
 
   const totalStored = feeds.reduce((s, f) => s + (f.total || 0), 0);
   const inSnap = data.rss.items.filter((it) => names.has(it.feed)).length;
-  const days = group === "intel" ? data.rss.intelDays || 30 : data.rss.days || 180;
+  const days = g.kinds ? data.rss.intelDays || 30 : data.rss.days || 180;
   return (
     <FilterSection id={g.id} summary={[labelOf(kindOpts, kind), labelOf(opts, feed)].filter((x) => x && x !== "전체")}>
       {(fbtn) => <>
@@ -235,7 +240,7 @@ export function FeedView({ group }) {
             )}
           {older.err && <span className="small muted">{older.err}</span>}
         </div>
-        <p className="muted small">처음 화면에는 최근 {days}일 글이 보이고, 그보다 오래된 글은 데이터베이스에서 불러옵니다. 영어로 된 글은 LibreTranslate로 한국어 번역해 보여 주며(원문은 제목에 마우스를 올리거나 본문에서 확인), 번역이 끝나기 전에는 원문이 그대로 보입니다.{group === "intel" ? " 보안 뉴스의 \"악용\" 보도는 KEV·제조사 공지로 다시 확인하세요." : ""}</p>
+        <p className="muted small">처음 화면에는 최근 {days}일 글이 보이고, 그보다 오래된 글은 데이터베이스에서 불러옵니다. 영어로 된 글은 LibreTranslate로 한국어 번역해 보여 주며(원문은 제목에 마우스를 올리거나 본문에서 확인), 번역이 끝나기 전에는 원문이 그대로 보입니다.{group === "news" ? " 보안 뉴스의 \"악용\" 보도는 KEV·제조사 공지로 다시 확인하세요." : ""}</p>
       </>}
     </FilterSection>
   );
@@ -247,4 +252,8 @@ export default function Knvd() {
 
 export function Intel() {
   return <FeedView group="intel" />;
+}
+
+export function News() {
+  return <FeedView group="news" />;
 }

@@ -522,3 +522,16 @@ button.score[aria-expanded="true"]{box-shadow:inset 0 0 0 2px currentColor}
 .welcome-mode:hover,.welcome-mode.on{border-color:var(--primary)}
 .welcome-legend{font-size:13px;line-height:2;color:var(--muted)}
 @media (max-width:560px){.welcome-modes{grid-template-columns:1fr}}
+
+/* ---------- 좌측 메뉴 9개: 휴대폰에서는 앞 4개 + 전체 메뉴 */
+.tab-all{display:none}
+.nav-sheet{display:none}
+@media (max-width:860px){
+  .side-nav .tab-more:not([aria-selected="true"]){display:none}
+  .side-nav .tab-all{display:flex;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--link)}
+  .nav-sheet{display:flex;order:1;flex-direction:column;gap:2px;margin:0 14px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 12px 32px -12px rgba(20,30,50,.35);position:sticky;top:58px;z-index:16}
+  .nav-sheet button{font:inherit;font-size:15px;display:flex;align-items:center;gap:12px;padding:11px 12px;border:0;border-radius:var(--r-m);background:transparent;color:var(--ink);text-align:left;cursor:pointer}
+  .nav-sheet button .lbl{flex:1}
+  .nav-sheet button[aria-current="page"]{background:var(--s3);font-weight:600}
+  .nav-sheet .cnt{font-size:11px;background:var(--s2);color:var(--muted);border-radius:999px;padding:1px 8px}
+}

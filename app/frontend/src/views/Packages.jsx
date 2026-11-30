@@ -6,7 +6,6 @@ import { Badge, CveLink, DoneBox, ExtLink, FilterSection, labelOf, PageHead, Seg
 import { MineBadge, StackToggle } from "../components/Stack.jsx";
 import { Term } from "../components/Term.jsx";
 
-const KINDS = [["adv", "취약점 (High·Critical)"], ["mal", "악성 패키지"]];
 const SEVS = [["all", "High+Critical"], ["C", "Critical만"]];
 
 // Upgrade command per ecosystem; names and versions are validated before they reach a shell line.
@@ -31,10 +30,10 @@ export function pkgCmds(p, max = 2) {
 const pkgTerm = (it) => (it.p ? it.p.map((x) => x.n) : [it.n]).join(" ").toLowerCase();
 const byPub = (a, b) => (a.pub < b.pub ? 1 : a.pub > b.pub ? -1 : 0);
 
-export default function Packages() {
+export default function Packages({ mal: malView = false }) {
   const { data, ready, loadMsg, pkg, setPkg, mine, stackOnly } = useApp();
   const set = (patch) => setPkg((s) => ({ ...s, ...patch, shown: PAGE }));
-  const adv = pkg.kind === "adv";
+  const adv = !malView;
   const src = adv ? data.pkg.ghsa : data.pkg.mal;
 
   const ecoCount = useMemo(() => {
@@ -69,12 +68,12 @@ export default function Packages() {
   const rest = mal.restArr;
 
   return (
-    <FilterSection id="v-pkg" summary={[labelOf(KINDS, pkg.kind), adv ? labelOf(SEVS, pkg.sev) : null].filter(Boolean)}>
+    <FilterSection id="v-pkg" summary={[adv ? labelOf(SEVS, pkg.sev) : null].filter(Boolean)}>
       {(fbtn) => <>
-        <PageHead title="패키지">npm·PyPI 등 오픈소스 패키지의 고위험 권고와 악성 패키지입니다.</PageHead>
+        {adv ? <PageHead title="패키지 취약점">npm·PyPI 등 오픈소스 패키지의 High·Critical 보안 권고입니다. 수정 버전과 업그레이드 명령을 함께 보여 줍니다.</PageHead>
+             : <PageHead title="악성 패키지">npm·PyPI 등에 올라온 악성 패키지입니다. 유명 패키지 계정 탈취 의심과 이름 흉내를 맨 위에 둡니다.</PageHead>}
         <div className="toolbar">
           {fbtn}
-          <Seg label="종류" opts={KINDS} value={pkg.kind} onPick={(v) => set({ kind: v, eco: "" })} />
           <Seg label="심각도" opts={SEVS} value={pkg.sev} onPick={(v) => set({ sev: v })} hidden={!adv} />
           <input type="search" placeholder="패키지명, CVE 검색" value={pkg.q} onChange={(e) => set({ q: e.target.value })} />
         </div>

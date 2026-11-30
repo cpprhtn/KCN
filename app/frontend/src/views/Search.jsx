@@ -16,7 +16,7 @@ export default function Search() {
   // "전체 보기": carry the query into that tab's own filter
   const openTab = (g) => {
     if (g.view === "kev" || g.view === "critical") setList((s) => ({ ...s, q: query.toLowerCase(), hideDone: false, range: { kev: 90, critical: 90 } }));
-    if (g.view === "pkg") setPkg((s) => ({ ...s, q: query, kind: g.items.some((x) => !x.title.includes("악성")) ? "adv" : "mal" }));
+    if (g.view === "pkg" || g.view === "mal") setPkg((s) => ({ ...s, q: query }));
     setView(g.view);
   };
   const searchOlder = () => {

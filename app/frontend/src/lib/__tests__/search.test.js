@@ -19,7 +19,7 @@ const data = {
 describe("searchAll", () => {
   it("groups hits across datasets", () => {
     const g = searchAll(data, null, "forti");
-    expect(g.map((x) => x.key)).toEqual(["kev", "pkg", "domestic"]);
+    expect(g.map((x) => x.key)).toEqual(["kev", "mal", "domestic"]);
     expect(g.find((x) => x.key === "domestic").total).toBe(2);
     expect(searchAll(data, null, "windows")[0].key).toBe("upd");
     expect(searchAll(data, null, "  ")).toEqual([]);

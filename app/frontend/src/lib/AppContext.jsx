@@ -4,10 +4,9 @@ import { initialListState, PAGE } from "./list.js";
 import { EMPTY_STACK, stackMatcher } from "./stack.js";
 import { useData } from "./useData.js";
 
-export const VIEWS = ["brief", "ai", "kev", "domestic", "intel", "upd", "pkg", "critical", "insights", "sources", "routine", "scan", "search", "cve"];
+export const VIEWS = ["brief", "ai", "kev", "domestic", "intel", "news", "upd", "pkg", "mal", "critical", "insights", "sources", "routine", "scan", "search", "cve"];
 // Old tabs merged into 국내 공지: #knvd / #kisa open it with that source picked.
 const ALIAS = { knvd: ["domestic", "knvd"], kisa: ["domestic", "kisa"] };
-export const REF_VIEWS = ["sources", "routine", "insights"];
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);

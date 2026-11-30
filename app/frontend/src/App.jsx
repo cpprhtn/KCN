@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./lib/AppContext.jsx";
-import { GROUPS, groupOf, viewsOf } from "./lib/nav.js";
+import { groupOf, groupsFor, MOBILE_FIRST, viewsOf } from "./lib/nav.js";
 import { GLOSSARY, TERMS } from "./lib/terms.js";
 import { CVE_ID } from "./lib/search.js";
 import { domesticItems } from "./lib/domestic.js";
@@ -10,7 +10,7 @@ import { Welcome } from "./components/Welcome.jsx";
 import Brief from "./views/Brief.jsx";
 import AiHistory from "./views/AiHistory.jsx";
 import ListView from "./views/ListView.jsx";
-import { Intel } from "./views/Knvd.jsx";
+import { Intel, News } from "./views/Knvd.jsx";
 import Domestic from "./views/Domestic.jsx";
 import Updates from "./views/Updates.jsx";
 import Packages from "./views/Packages.jsx";
@@ -102,28 +102,19 @@ function ThemeButton() {
 function counts(data) {
   if (!data.meta) return {};
   const d7 = daysAgo(7), d14 = daysAgo(14), d30 = daysAgo(30);
-  const grp = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f.group || "knvd"]));
+  const feed = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f]));
+  const intel = (r) => (feed[r.feed] || {}).group === "intel";
+  const official = (r) => ["gov", "vendor"].includes((feed[r.feed] || {}).kind);
   const c = (n, p) => (n ? { n, p } : undefined);
   return {
     kev: c(data.kev.length, (data.meta.windowKevDays || 90) + "일"),
     critical: c(data.critical.filter((x) => x.published >= d14).length, "14일"),
+    domestic: c(domesticItems(data).filter((n) => n.date >= d30).length, "30일"),
+    intel: c(data.rss.items.filter((r) => r.date >= d7 && intel(r) && official(r)).length, "7일"),
+    news: c(data.rss.items.filter((r) => r.date >= d7 && intel(r) && !official(r)).length, "7일"),
     upd: c(data.updates.filter((g) => g.date >= d30).length, "30일"),
     pkg: c(data.pkg.ghsa.length, (data.pkg.ghsaDays || 30) + "일"),
-    domestic: c(domesticItems(data).filter((n) => n.date >= d30).length, "30일"),
-    intel: c(data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length, "7일"),
-  };
-}
-
-// Group badges: what is new in the last 7 days across all views of the group, so groups compare at a glance.
-function groupCounts(data) {
-  if (!data.meta) return {};
-  const d7 = daysAgo(7);
-  const grp = Object.fromEntries((data.rss.feeds || []).map((f) => [f.name, f.group || "knvd"]));
-  const c = (n) => (n ? { n, p: "7일 새로" } : undefined);
-  return {
-    urgent: c(data.kev.filter((k) => k.added >= d7).length + data.critical.filter((x) => x.published >= d7).length),
-    notice: c(domesticItems(data).filter((n) => n.date >= d7).length + data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length),
-    product: c(data.updates.filter((g) => g.date >= d7).length + data.pkg.ghsa.filter((x) => x.pub >= d7).length + (data.pkg.mal || []).filter((x) => x.pub >= d7).length),
+    mal: c((data.pkg.mal || []).length, (data.pkg.malDays || 14) + "일"),
   };
 }
 
@@ -138,7 +129,9 @@ function Sidebar() {
   const [fade, setFade] = useState(false);
   const cur = groupOf(view);
   const tabKey = cur ? cur.key : "";
-  const gc = groupCounts(data);
+  const groups = groupsFor(mode);
+  const c = counts(data);
+  const [all, setAll] = useState(false);
 
   // Phones: the tab row scrolls sideways; fade the edge and keep the selected tab in view.
   useLayoutEffect(() => {
@@ -165,15 +158,26 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <nav ref={nav} className={"tabs side-nav" + (fade ? " tfade" : "")} role="tablist" aria-label="보기">
-        {GROUPS.map((g) => {
-          const first = viewsOf(g, mode)[0][0];
-          return (
-            <button key={g.key} className="tab" role="tab" type="button" aria-selected={tabKey === g.key} onClick={() => setView(first)}>
-              <Icon name={g.icon} /><span className="lbl">{g.label}</span><Cnt c={gc[g.key]} />
-            </button>
-          );
-        })}
+        {groups.map((g, i) => (
+          <button key={g.key} className={"tab" + (i >= MOBILE_FIRST ? " tab-more" : "")} role="tab" type="button" aria-selected={tabKey === g.key}
+            onClick={() => { setView(g.views[0][0]); setAll(false); }}>
+            <Icon name={g.icon} /><span className="lbl">{g.label}</span><Cnt c={c[g.views[0][0]]} />
+          </button>
+        ))}
+        <button className="tab tab-all" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
+          <span className="lbl">{all ? "닫기" : "전체 메뉴"}</span>
+        </button>
       </nav>
+      {all && (
+        <div className="nav-sheet" role="menu" aria-label="전체 메뉴">
+          {groups.map((g) => (
+            <button key={g.key} type="button" role="menuitem" aria-current={tabKey === g.key ? "page" : undefined}
+              onClick={() => { setView(g.views[0][0]); setAll(false); }}>
+              <Icon name={g.icon} /><span className="lbl">{g.label}</span><Cnt c={c[g.views[0][0]]} />
+            </button>
+          ))}
+        </div>
+      )}
       <details className="side-group gloss">
         <summary>용어가 낯설다면</summary>
         <p className="muted small">목록의 배지를 누르면 그 자리에서 한 줄 설명이 뜹니다.</p>
@@ -198,7 +202,7 @@ function SubNav() {
   const c = counts(data);
   return (
     <div className="seg refnav" role="group" aria-label={g.label}>
-      {viewsOf(g, mode).map(([v, l]) => (
+      {viewsOf(g).map(([v, l]) => (
         <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)}>
           {l}<Cnt c={c[v]} />
         </button>
@@ -218,8 +222,9 @@ function Main() {
       {(view === "kev" || view === "critical") && <ListView key={view} kind={view} />}
       {view === "domestic" && <Domestic key={param} />}
       {view === "intel" && <Intel />}
+      {view === "news" && <News />}
       {view === "upd" && <Updates />}
-      {view === "pkg" && <Packages />}
+      {(view === "pkg" || view === "mal") && <Packages key={view} mal={view === "mal"} />}
       {view === "insights" && <Insights />}
       {view === "sources" && <Sources />}
       {view === "routine" && <Routine />}

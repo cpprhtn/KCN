@@ -77,7 +77,7 @@ export function stackHits(data, mine, done = {}, since = { kev: 30, critical: 14
     if (m && !done[keyOf(it)]) out.push({ kind, view, it, m, date: d, key: keyOf(it), rank: rank(it) });
   });
   add("kev", "kev", data.kev, (x) => x.added, (x) => x.id, () => 9);
-  add("mal", "pkg", data.pkg.mal || [], (x) => x.pub, (x) => "pkg:" + x.id, () => 9);
+  add("mal", "mal", data.pkg.mal || [], (x) => x.pub, (x) => "pkg:" + x.id, () => 9);
   add("critical", "critical", data.critical, (x) => x.published, (x) => x.id, (x) => (x.kev || x.exploitation === "active" ? 8 : 5));
   add("ghsa", "pkg", data.pkg.ghsa || [], (x) => x.pub, (x) => "pkg:" + x.id, (x) => (x.kev ? 8 : x.sev === "C" ? 5 : 3));
   add("upd", "upd", data.updates, (x) => x.date, (x) => x.gid, (x) => (x.kev.length ? 8 : x.maxScore >= 9 ? 4 : 2));
