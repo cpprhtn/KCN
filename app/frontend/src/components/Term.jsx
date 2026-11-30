@@ -1,15 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useApp } from "../lib/AppContext.jsx";
-import { termLabel, TERMS } from "../lib/terms.js";
+import { termLabel, termTip, TERMS } from "../lib/terms.js";
 
 // A badge that explains itself: click or tap shows a one-line tip; Esc or a click elsewhere closes it.
-// Developer mode swaps the label for a plain-language one (lib/terms.js).
+// The tip starts with a plain-language rewording for people new to security terms (lib/terms.js).
 //   <Term k="kev" cls="kev" />            badge
 //   <Term k="epss" cls="info" v={0.34} />  badge with a value
 //   <Term k="kev" cls="kev" n={3} />       badge with a count ("실제 악용 (KEV) 3건")
 //   <Term k="cvss" className="score crit">…</Term>  any element (e.g. a score box) as the trigger
 export function Term({ k, cls = "plain", v, n, className, children }) {
-  const { mode } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const id = useId();
@@ -40,9 +38,9 @@ export function Term({ k, cls = "plain", v, n, className, children }) {
     <span className="term-w" ref={ref} onBlur={(e) => { if (!ref.current.contains(e.relatedTarget)) setOpen(false); }}>
       <button type="button" className={className || "b term " + cls} aria-expanded={open} aria-describedby={open ? id : undefined}
         onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
-        {children || termLabel(k, mode, v) + (n != null ? " " + n + "건" : "")}
+        {children || termLabel(k, v) + (n != null ? " " + n + "건" : "")}
       </button>
-      {open && <span role="tooltip" id={id} className="term-pop" ref={pop}>{t.tip}</span>}
+      {open && <span role="tooltip" id={id} className="term-pop" ref={pop}>{termTip(k, v)}</span>}
     </span>
   );
 }

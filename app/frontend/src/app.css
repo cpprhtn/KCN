@@ -474,7 +474,6 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 .ai-copy{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:4px}
 
 /* ---------- 모드 · 그룹 메뉴 */
-.seg.mode button{font-size:13px;padding:6px 12px}
 .refnav button .cnt{font-size:11px;font-weight:600;background:var(--s2);color:var(--muted);border-radius:999px;padding:0 7px;margin-left:6px}
 .refnav button[aria-pressed="true"] .cnt{background:var(--hero);color:var(--hero-ink)}
 .dev-start{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);background:var(--hero);color:var(--hero-ink)}
@@ -482,7 +481,6 @@ textarea.deps{width:100%;min-height:180px;font-family:var(--f-mono);font-size:12
 .dev-start-t{font-size:18px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
 .dev-start:hover{filter:brightness(1.05)}
 .dev-routine{grid-column:1/-1}
-@media (max-width:860px){.top-actions .seg.mode{order:-1}}
 .refnav{max-width:100%;overflow-x:auto;scrollbar-width:thin}
 
 /* ---------- 오늘: 판정 확인함 · 중복 정리 */
@@ -517,7 +515,7 @@ button.score[aria-expanded="true"]{box-shadow:inset 0 0 0 2px currentColor}
 .welcome-h{display:flex;align-items:center;justify-content:space-between}
 .welcome-h b{font-size:16px}
 .welcome-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.welcome-mode{font:inherit;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--r-m);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.welcome-mode{font:inherit;text-decoration:none;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--r-m);padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .welcome-mode span{font-size:13px;color:var(--muted)}
 .welcome-mode:hover,.welcome-mode.on{border-color:var(--primary)}
 .welcome-legend{font-size:13px;line-height:2;color:var(--muted)}

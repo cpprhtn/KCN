@@ -19,15 +19,6 @@ function parseHash() {
   if (ALIAS[v]) return ALIAS[v];
   return VIEWS.includes(v) ? [v, p] : ["brief", ""];
 }
-// Mode: "sec" (보안 운영, default) or "dev" (개발자). ?mode=dev in the URL picks it and is remembered.
-function initialMode() {
-  try {
-    const q = new URLSearchParams(location.search).get("mode");
-    if (q === "dev" || q === "sec") { LS.set("kcn.mode", q); return q; }
-  } catch { /* old browsers */ }
-  return LS.get("kcn.mode", "sec") === "dev" ? "dev" : "sec";
-}
-
 const hashOf = (v, p) => "#" + v + (p ? "/" + encodeURIComponent(p) : "");
 
 export function AppProvider({ children }) {
@@ -36,15 +27,6 @@ export function AppProvider({ children }) {
   const [done, setDone] = useState(() => lsMigrated("kcn.done", "radar.done", {}));
   const [stack, setStackState] = useState(() => ({ ...EMPTY_STACK, ...LS.get("kcn.stack", {}) }));
   const [stackOnly, setStackOnly] = useState(false);
-  const [mode, setModeState] = useState(initialMode);
-  const setMode = useCallback((m) => {
-    setModeState(m); LS.set("kcn.mode", m);
-    try { // keep a shared link in step with the switch
-      const u = new URL(location.href);
-      if (m === "dev") u.searchParams.set("mode", "dev"); else u.searchParams.delete("mode");
-      history.replaceState(history.state, "", u);
-    } catch { /* ignore */ }
-  }, []);
 
   // Per-view filter state lives here so it survives switching tabs.
   const [list, setList] = useState({ ...initialListState, shown: PAGE });
@@ -92,10 +74,10 @@ export function AppProvider({ children }) {
 
   const value = useMemo(() => ({
     data, loadMsg, summary, ready: !!data.meta,
-    view, param, setView, done, toggleDone, mode, setMode,
+    view, param, setView, done, toggleDone,
     stack, setStack, mine, stackOnly, setStackOnly,
     list, setList, upd, setUpd, kisa, setKisa, pkg, setPkg, query, setQuery,
-  }), [data, loadMsg, summary, view, param, setView, done, toggleDone, mode, setMode, stack, setStack, mine, stackOnly, list, upd, kisa, pkg, query]);
+  }), [data, loadMsg, summary, view, param, setView, done, toggleDone, stack, setStack, mine, stackOnly, list, upd, kisa, pkg, query]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

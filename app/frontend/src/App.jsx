@@ -53,7 +53,7 @@ function TopBar() {
         <Icon name="search" />
         <input type="search" placeholder="CVE 번호, 제품, 패키지 이름으로 전체 찾기" aria-label="전체 검색" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
       </form>
-      <div className="top-actions"><ModeSwitch /><ThemeButton /></div>
+      <div className="top-actions"><ThemeButton /></div>
     </header>
   );
 }
@@ -68,17 +68,6 @@ function Fresh() {
       <span className="dot" aria-hidden="true" />
       <span>{s + " 기준" + (hrs > 36 ? " · 갱신이 " + Math.floor(hrs / 24) + "일째 멈춰 있습니다" : "")}</span>
     </span>
-  );
-}
-
-// 보안 운영 / 개발자: changes what "오늘" leads with, the menu order and how terms are worded.
-function ModeSwitch() {
-  const { mode, setMode } = useApp();
-  return (
-    <div className="seg mode" role="group" aria-label="보기 방식">
-      <button type="button" aria-pressed={mode === "sec"} onClick={() => setMode("sec")} title="KEV·경계 장비·국내 공지 중심">보안 운영</button>
-      <button type="button" aria-pressed={mode === "dev"} onClick={() => setMode("dev")} title="패키지·프레임워크·내 프로젝트 중심, 쉬운 말">개발자</button>
-    </div>
   );
 }
 
@@ -124,12 +113,12 @@ function Cnt({ c }) {
 }
 
 function Sidebar() {
-  const { data, view, setView, mode } = useApp();
+  const { data, view, setView } = useApp();
   const nav = useRef(null);
   const [fade, setFade] = useState(false);
   const cur = groupOf(view);
   const tabKey = cur ? cur.key : "";
-  const groups = groupsFor(mode);
+  const groups = groupsFor();
   const c = counts(data);
   const [all, setAll] = useState(false);
 
@@ -184,7 +173,7 @@ function Sidebar() {
         <dl>
           <div className="legend"><dt>색이 뜻하는 것</dt><dd><span className="b kev">빨강</span> 실제 악용·악성 패키지 · <span className="b poc">주황</span> 공격 코드(PoC) 공개 · <span className="b crit-n">진한 회색</span> 점수만 높음 · <span className="b info">회색</span> 참고 정보·번역 상태</dd></div>
           {GLOSSARY.map((k) => {
-            const t = TERMS[k], plain = mode === "dev" && typeof t.dev === "string" ? t.dev : "";
+            const t = TERMS[k], plain = typeof t.dev === "string" && t.dev !== t.sec ? t.dev : "";
             return <div key={k}><dt>{t.gloss}{plain ? " · " + plain : ""}</dt><dd>{t.tip}</dd></div>;
           })}
         </dl>
@@ -196,7 +185,7 @@ function Sidebar() {
 
 // ---------- main
 function SubNav() {
-  const { data, view, setView, mode } = useApp();
+  const { data, view, setView } = useApp();
   const g = groupOf(view);
   if (!g || g.views.length < 2) return null;
   const c = counts(data);

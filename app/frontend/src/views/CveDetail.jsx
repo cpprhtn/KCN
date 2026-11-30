@@ -10,7 +10,7 @@ import { slotLabel } from "./AiHistory.jsx";
 const pct = (x) => (x * 100 >= 10 ? (x * 100).toFixed(0) : (x * 100).toFixed(1)) + "%";
 
 export default function CveDetail() {
-  const { data, summary, ready, loadMsg, param, mode } = useApp();
+  const { data, summary, ready, loadMsg, param } = useApp();
   const id = (param || "").toUpperCase();
   const d = useMemo(() => (ready ? collectCve(data, summary, id) : null), [data, summary, ready, id]);
   const [older, setOlder] = useState([]);
@@ -49,7 +49,7 @@ export default function CveDetail() {
             {!exploited && /poc/.test(info.exploitation || "") && <Term k="poc" cls="poc" />}
             {kev && kev.ransomware === "Known" && <Term k="ransomware" cls="exploit" />}
             {info.score != null && <Term k="cvss" cls="info" v={info.score} />}
-            {info.epss != null && <Term k="epss" cls="info">{(mode === "dev" ? "30일 내 공격 가능성 " : "EPSS ") + pct(info.epss) + " (상위 " + Math.max(0.1, (1 - info.epssP) * 100).toFixed(1) + "%)"}</Term>}
+            {info.epss != null && <Term k="epss" cls="info">{"EPSS " + pct(info.epss) + " (상위 " + Math.max(0.1, (1 - info.epssP) * 100).toFixed(1) + "%)"}</Term>}
             {isRce(info) && <Term k="rce" cls="info" />}
             {info.edge && <Term k="edge" cls="info" />}
             {info.cwe && <Badge cls="info">{cweName(info.cwe)}</Badge>}

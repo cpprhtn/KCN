@@ -7,13 +7,13 @@ export function slotText(slot) {
   return (h < 12 ? "오전 " : h === 12 ? "낮 " : h < 18 ? "오후 " : "저녁 ") + (h > 12 ? h - 12 : h) + "시";
 }
 
-// mode "dev" puts the developer section first; both sections are always included when present.
-export function summaryText(sm, mode = "sec") {
+// General points first, then the developer section, then actions.
+export function summaryText(sm) {
   if (!sm || !sm.headline) return "";
   const L = ["■ AI 요약 (" + (sm.date || "") + " " + slotText(sm.slot) + "): " + sm.headline];
   const dev = (sm.dev_points || []).map((p) => "- [개발] " + p.title + ": " + p.text + (p.fix ? " → " + p.fix : "") + ((p.ids || []).length ? " (" + p.ids.join(", ") + ")" : ""));
   const pts = (sm.points || []).map((p) => "- [" + (LV[p.level] || "참고") + "] " + p.title + ": " + p.text + ((p.ids || []).length ? " (" + p.ids.join(", ") + ")" : ""));
-  if (mode === "dev") L.push(...dev, ...pts); else L.push(...pts, ...dev);
+  L.push(...pts, ...dev);
   if ((sm.actions || []).length) L.push("할 일:", ...sm.actions.map((a) => "  · " + a));
   return L.join("\n");
 }

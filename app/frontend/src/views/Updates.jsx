@@ -49,7 +49,7 @@ export default function Updates() {
 }
 
 function Group({ g, done }) {
-  const { data, mode } = useApp();
+  const { data } = useApp();
   const gt = groupText(data, g);
   // exploited = PoC + SSVC active (collect.py); active is listed separately since the active field was added
   const kevSet = new Set(g.kev), act = (g.active || []).filter((c) => !kevSet.has(c));

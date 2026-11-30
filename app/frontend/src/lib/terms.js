@@ -1,4 +1,4 @@
-// Every badge term in one place: the label in 보안 운영 mode, the plain label in 개발자 mode, and a one-line tip.
+// Every badge term in one place: the label, a plain-language rewording (dev) and a one-line tip.
 // Labels can be functions of a value (score, probability). The sidebar glossary is built from the same table.
 const pct = (x) => (x * 100 >= 10 ? (x * 100).toFixed(0) : (x * 100).toFixed(1)) + "%";
 
@@ -39,9 +39,17 @@ export const TERMS = {
 
 export const GLOSSARY = ["kev", "cvss", "epss", "poc", "rce", "edge", "knvd", "kisa", "psirt", "done"];
 
-export function termLabel(k, mode, v) {
+export function termLabel(k, v) {
   const t = TERMS[k];
   if (!t) return k;
-  const l = (mode === "dev" && t.dev) || t.sec || t.gloss;
+  const l = t.sec || t.gloss;
   return typeof l === "function" ? l(v) : l;
+}
+
+// The tip, led by the plain rewording when there is one: "쉽게 말해 '인터넷에서 로그인 없이 공격 가능'. …"
+export function termTip(k, v) {
+  const t = TERMS[k];
+  if (!t) return "";
+  const plain = typeof t.dev === "function" ? (v != null ? t.dev(v) : "") : t.dev;
+  return plain && plain !== termLabel(k, v) ? "쉽게 말해 '" + plain + "'. " + t.tip : t.tip;
 }

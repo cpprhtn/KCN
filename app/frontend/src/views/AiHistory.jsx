@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icon.jsx";
-import { useApp } from "../lib/AppContext.jsx";
 import { CopyFallback, CveLink, ExtLink, PageHead, useFlash } from "../components/common.jsx";
 import { summaryText } from "../lib/report.js";
 import { copyText } from "../lib/util.js";
@@ -46,12 +45,10 @@ export function DevPoints({ sm }) {
 }
 
 // The body of one briefing; shared by the "오늘" card and the history list.
-// devFirst: developer mode puts the developer section above the general points.
 // covered: ids already shown in the verdict; points made only of those shrink to one line.
-export function SummaryBody({ sm, devFirst = false, covered }) {
+export function SummaryBody({ sm, covered }) {
   return <>
     <p className="ai-head">{sm.headline}</p>
-    {devFirst && <DevPoints sm={sm} />}
     {sm.points && sm.points.length > 0 && (
       <ul className="ai-points">
         {sm.points.map((pt, i) => {
@@ -81,15 +78,15 @@ export function SummaryBody({ sm, devFirst = false, covered }) {
     {sm.actions && sm.actions.length > 0 && (
       <div className="ai-actions"><h3>할 일</h3><ul>{sm.actions.map((a, i) => <li key={i}>{a}</li>)}</ul></div>
     )}
-    {!devFirst && <DevPoints sm={sm} />}
+    <DevPoints sm={sm} />
   </>;
 }
 
 // Copy one briefing as plain text (for a report or a chat message).
-function CopySummary({ sm, mode }) {
+function CopySummary({ sm }) {
   const [msg, flash] = useFlash();
   const [fb, setFb] = useState(null);
-  const text = summaryText(sm, mode);
+  const text = summaryText(sm);
   if (!text) return null;
   return (
     <div className="ai-copy">
@@ -104,7 +101,6 @@ const dayTitle = (iso) => new Date(iso).toLocaleDateString("ko-KR", { timeZone: 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
 
 export default function AiHistory() {
-  const { mode } = useApp();
   const [st, setSt] = useState({ items: [], more: true, busy: false, err: "", loaded: false });
 
   const load = useCallback((before) => {
@@ -140,8 +136,8 @@ export default function AiHistory() {
                 <span className="ai-meta">{timeOf(sm.at)} 작성{sm.quiet ? " · 새 항목 없음" : ""}</span>
                 <span className="ai-sum">{sm.headline}</span>
               </summary>
-              <SummaryBody sm={sm} devFirst={mode === "dev"} />
-              <CopySummary sm={sm} mode={mode} />
+              <SummaryBody sm={sm} />
+              <CopySummary sm={sm} />
             </details>
           ))}
         </div>

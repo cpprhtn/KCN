@@ -14,10 +14,7 @@ describe("left menu", () => {
     expect(groupOf("kev").views).toHaveLength(1);
     expect(groupOf("scan").views).toHaveLength(1);
   });
-  it("only reorders between modes", () => {
-    const sec = groupsFor("sec").map((g) => g.key), dev = groupsFor("dev").map((g) => g.key);
-    expect(new Set(sec)).toEqual(new Set(dev));
-    expect(sec.slice(0, MOBILE_FIRST)).toEqual(["brief", "kev", "critical", "domestic"]);
-    expect(dev.slice(0, MOBILE_FIRST)).toEqual(["brief", "scan", "pkg", "critical"]);
+  it("shows the four daily screens first on phones", () => {
+    expect(groupsFor().map((g) => g.key).slice(0, MOBILE_FIRST)).toEqual(["brief", "kev", "critical", "domestic"]);
   });
 });

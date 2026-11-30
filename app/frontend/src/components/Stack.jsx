@@ -4,7 +4,7 @@ import { addTerms, HIT_KIND, hitLabel, PRESETS, stackHits, stackSize } from "../
 import { Badge } from "./common.jsx";
 
 // Chip editor for "내 스택" (products, vendors, packages). Saved in this browser only.
-export function StackBar({ mode = "sec", compact = false }) {
+export function StackBar({ compact = false }) {
   const { stack, setStack } = useApp();
   const [t, setT] = useState("");
   const add = (e) => {
@@ -37,7 +37,7 @@ export function StackBar({ mode = "sec", compact = false }) {
       <details className="presets">
         <summary>프리셋에서 고르기</summary>
         <div className="chips">
-          {[...PRESETS[mode], ...PRESETS[mode === "dev" ? "sec" : "dev"]].map(([label, terms]) => (
+          {[...PRESETS.sec, ...PRESETS.dev].map(([label, terms]) => (
             <button key={label} className="fchip" type="button" onClick={() => setStack((s) => addTerms(s, terms))} title={terms.join(", ")}>{label}</button>
           ))}
         </div>
@@ -48,7 +48,7 @@ export function StackBar({ mode = "sec", compact = false }) {
 
 // "오늘" card: what in the recent data touches my stack. Without a stack it offers to set one up.
 export function MineCard() {
-  const { data, ready, stack, mine, done, setView, setStackOnly, mode } = useApp();
+  const { data, ready, stack, mine, done, setView, setStackOnly } = useApp();
   const hits = useMemo(() => (ready && stackSize(stack) ? stackHits(data, mine, done) : []), [data, ready, stack, mine, done]);
   const [edit, setEdit] = useState(false);
   if (!ready) return null;
@@ -60,7 +60,7 @@ export function MineCard() {
         <span className="muted small">{n ? "최근 2~4주 사이 내 스택(" + n + "개)에 해당하는 항목" + (hits.length ? " " + hits.length + "건" : "이 없습니다") : "쓰는 제품이나 패키지를 등록하면 여기서 바로 모아 봅니다."}</span>
         <button className="btn ghost sm" type="button" onClick={() => setEdit(!edit)} aria-expanded={edit}>{edit ? "닫기" : n ? "내 스택 편집" : "내 스택 만들기"}</button>
       </div>
-      {edit && <StackBar mode={mode} compact />}
+      {edit && <StackBar compact />}
       {hits.length > 0 && (
         <ul>
           {hits.slice(0, 8).map((h) => (

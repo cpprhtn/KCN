@@ -27,12 +27,11 @@ describe("CSV", () => {
 describe("summaryText", () => {
   const sm = { date: "2026-11-30", slot: "07:00", headline: "헤드라인", actions: ["패치"],
     points: [{ level: "urgent", title: "A", text: "a", ids: ["CVE-1"] }], dev_points: [{ title: "D", text: "d", fix: "next 15.2.3 이상" }] };
-  it("puts general points first in sec mode and developer points first in dev mode", () => {
+  it("lists general points, then the developer section", () => {
     const s = summaryText(sm).split("\n");
     expect(s[0]).toBe("■ AI 요약 (2026-11-30 오전 7시): 헤드라인");
     expect(s[1]).toBe("- [지금] A: a (CVE-1)");
     expect(s[2]).toBe("- [개발] D: d → next 15.2.3 이상");
-    expect(summaryText(sm, "dev").split("\n")[1]).toMatch(/^- \[개발\]/);
     expect(summaryText(null)).toBe("");
   });
 });

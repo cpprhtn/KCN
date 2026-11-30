@@ -55,7 +55,7 @@ function whyHot(it) {
 }
 
 // verdict should be computed without the done filter so a reviewed day still reports everything;
-// extra: { summary, mode, hits, done } — items in done get "(확인함)", the AI briefing and stack hits are added.
+// extra: { summary, hits, done } — items in done get "(확인함)", the AI briefing and stack hits are added.
 export function reportText(data, verdict, extra = {}) {
   if (!data.meta) return "";
   const L = [], gen = new Date(data.meta.generatedAt).toLocaleDateString("ko-KR");
@@ -87,7 +87,7 @@ export function reportText(data, verdict, extra = {}) {
     extra.hits.slice(0, 10).forEach((h) => L.push("- " + h.date + " [" + HIT_KIND[h.kind] + "] " + hitLabel(h) + " (" + h.m + ")"));
     if (extra.hits.length > 10) L.push("- 그 외 " + (extra.hits.length - 10) + "건");
   }
-  const ai = summaryText(extra.summary, extra.mode);
+  const ai = summaryText(extra.summary);
   if (ai) L.push("", ai);
   L.push("", "출처: CISA KEV, CVE List V5, KISA 보호나라·KNVD" + (ai ? ", AI 요약(ChatGPT)" : "") + " · " + location.origin + location.pathname);
   return L.join("\n");

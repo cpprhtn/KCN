@@ -11,7 +11,7 @@ import { groupOf, leadOf, rssText } from "./Knvd.jsx";
 import { domesticItems } from "../lib/domestic.js";
 
 export default function Brief() {
-  const { data, ready, done, mode } = useApp();
+  const { data, ready, done } = useApp();
   const v = useMemo(() => (ready ? computeVerdict(data, done) : null), [data, ready, done]);
   // the same call without the 확인함 filter: checking an item must not make it reappear in the AI card or timeline
   const vAll = useMemo(() => (ready ? computeVerdict(data, {}) : null), [data, ready]);
@@ -23,30 +23,13 @@ export default function Brief() {
       <Timeline covered={covered} />
     </div>
   );
-  if (mode === "dev") {
-    // developers: my project and packages first, the security-ops verdict after
-    return (
-      <section id="v-brief">
-        <div className="page-head"><h1>오늘</h1><p>내 프로젝트에 쓰는 패키지·프레임워크에 생긴 문제부터 보여 줍니다.</p></div>
-        <DevStart />
-        <MineCard />
-        <AiCard devFirst covered={covered} />
-        <DevPackages />
-        <Verdict v={v} vAll={vAll} />
-        {week}
-        <div className="next">
-          <a className="next-card" href="#pkg"><span className="muted small">목록 보기</span><span className="next-t">패키지 전체 <Icon name="arrow" /></span></a>
-          <a className="next-card" href="#kev"><span className="muted small">목록 보기</span><span className="next-t">실제 악용 전체 <Icon name="arrow" /></span></a>
-        </div>
-      </section>
-    );
-  }
   return (
     <section id="v-brief">
-      <div className="page-head"><h1>오늘</h1><p>실제 공격에 쓰이고 있는 것과 바로 위험한 것부터 보여 줍니다.</p></div>
+      <div className="page-head"><h1>오늘</h1><p>실제 공격에 쓰이고 있는 것과 바로 위험한 것부터 보여 줍니다. 개발자라면 아래 패키지 경보와 내 프로젝트 검사를 보세요.</p></div>
       <Verdict v={v} vAll={vAll} />
       <MineCard />
       <AiCard covered={covered} />
+      <DevPackages />
       {week}
       <div className="next">
         <a className="next-card" href="#kev"><span className="muted small">목록 보기</span><span className="next-t">실제 악용 전체 <Icon name="arrow" /></span></a>
@@ -56,16 +39,7 @@ export default function Brief() {
   );
 }
 
-// ---------- developer mode
-function DevStart() {
-  return (
-    <a className="panel dev-start" href="#scan">
-      <span className="dev-start-t">내 프로젝트가 영향받는지 바로 확인 <Icon name="arrow" /></span>
-      <span className="muted small">package.json, package-lock.json, requirements.txt, pyproject.toml, go.mod를 붙여넣으면 최근 고위험 취약점·악성 패키지와 대조합니다. 파일은 브라우저 밖으로 나가지 않습니다.</span>
-    </a>
-  );
-}
-
+// ---------- packages (developers)
 // Last 7 days of package advisories that matter most (KEV, then Critical) and the notable malicious packages.
 function DevPackages() {
   const { data, ready } = useApp();
@@ -80,7 +54,7 @@ function DevPackages() {
   if (!ready || (!rows.adv.length && !rows.mal.length)) return null;
   return (
     <div className="panel">
-      <div className="brief-top"><h2>이번 주 패키지 경보</h2><span className="muted small">최근 7일 GitHub 보안 권고 중 실제 악용·Critical과, 유명 패키지를 노린 악성 패키지</span></div>
+      <div className="brief-top"><h2>이번 주 패키지 경보</h2><span className="muted small">최근 7일 GitHub 보안 권고 중 실제 악용·Critical과, 유명 패키지를 노린 악성 패키지</span><a className="btn ghost sm" href="#scan">내 프로젝트 검사</a></div>
       <ul className="tl-items">
         {rows.mal.slice(0, 5).map((m) => (
           <li key={m.id}><span className="tag2 exploit">악성 패키지</span><ExtLink href={"https://osv.dev/vulnerability/" + encodeURIComponent(m.id)} className="prod">{m.n}</ExtLink>
@@ -158,7 +132,7 @@ function VRow({ pill, pillText, it, kind, why }) {
 }
 
 function Verdict({ v, vAll }) {
-  const { data, ready, loadMsg, done, summary, stack, mine, mode } = useApp();
+  const { data, ready, loadMsg, done, summary, stack, mine } = useApp();
   const [flashMsg, flash] = useFlash();
   const [fallback, setFallback] = useState(null);
 
@@ -166,7 +140,7 @@ function Verdict({ v, vAll }) {
     const hits = stackSize(stack) ? stackHits(data, mine, done) : [];
     const sm = summary && summary.status === "ok" ? summary : null;
     // the report covers the whole day, checked items included (marked), so reviewing first does not empty it
-    const text = vAll ? reportText(data, vAll, { summary: sm, hits, mode, done }) : ""; if (!text) return;
+    const text = vAll ? reportText(data, vAll, { summary: sm, hits, done }) : ""; if (!text) return;
     const fb = () => { setFallback(text); flash("아래에서 복사하세요"); };
     copyText(text).then(() => { setFallback(null); flash("복사했습니다"); }, fb);
   };
@@ -201,7 +175,7 @@ function Verdict({ v, vAll }) {
 }
 
 // ---------- latest AI summary (ChatGPT)
-function AiCard({ devFirst = false, covered }) {
+function AiCard({ covered }) {
   const { summary: sm } = useApp();
   if (!sm || sm.status !== "ok" || !sm.headline) return null;
   const at = new Date(sm.generatedAt);
@@ -212,7 +186,7 @@ function AiCard({ devFirst = false, covered }) {
         <span className="ai-label"><Icon name="spark" />AI 요약{sm.slot ? " · " + slotLabel(sm.slot) : ""}</span>
         <span className="ai-meta">{(stale ? sm.date + " 요약 · " : "") + at.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) + " 작성"}</span>
       </div>
-      <SummaryBody sm={sm} devFirst={devFirst} covered={covered} />
+      <SummaryBody sm={sm} covered={covered} />
       <p className="ai-note">KEV·CVE·KISA·KNVD와 해외 정부·제조사·익스플로잇·보안 뉴스, EPSS까지 수집한 데이터만 보고 ChatGPT가 분석한 요약입니다(매일 7시·12시·19시). 조치 전에 원문과 벤더 공지를 확인하세요. <a href="#ai">지난 요약 보기 →</a></p>
     </div>
   );
