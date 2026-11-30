@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { REF_VIEWS, useApp } from "./lib/AppContext.jsx";
 import { CVE_ID } from "./lib/search.js";
+import { domesticItems } from "./lib/domestic.js";
 import { daysAgo, LS } from "./lib/util.js";
 import { Icon } from "./components/Icon.jsx";
 import Brief from "./views/Brief.jsx";
 import AiHistory from "./views/AiHistory.jsx";
 import ListView from "./views/ListView.jsx";
-import Knvd, { Intel } from "./views/Knvd.jsx";
+import { Intel } from "./views/Knvd.jsx";
+import Domestic from "./views/Domestic.jsx";
 import Updates from "./views/Updates.jsx";
 import Packages from "./views/Packages.jsx";
-import Kisa from "./views/Kisa.jsx";
 import Insights from "./views/Insights.jsx";
 import Sources from "./views/Sources.jsx";
 import Routine from "./views/Routine.jsx";
@@ -86,12 +87,11 @@ function ThemeButton() {
 const TABS = [
   ["brief", "today", "오늘"],
   ["kev", "flame", "실제 악용"],
-  ["knvd", "flag", "KNVD"],
+  ["domestic", "flag", "국내 공지"],
   ["intel", "globe", "해외 소식"],
   ["upd", "update", "제품 업데이트"],
   ["pkg", "box", "패키지"],
   ["scan", "search", "내 프로젝트 검사"],
-  ["kisa", "flag", "KISA 권고"],
   ["critical", "shield", "고위험 신규"],
   ["ai", "spark", "AI 요약 기록"],
   ["sources", "book", "자료", "insights"],
@@ -106,8 +106,7 @@ function counts(data) {
     critical: data.critical.filter((c) => c.published >= d14).length,
     upd: data.updates.filter((g) => g.date >= d30).length,
     pkg: data.pkg.ghsa.length || "",
-    kisa: data.kisa.filter((k) => k.date >= d30).length,
-    knvd: data.rss.items.filter((r) => r.date >= d30 && grp[r.feed] !== "intel").length || "",
+    domestic: domesticItems(data).filter((n) => n.date >= d30).length || "",
     intel: data.rss.items.filter((r) => r.date >= d7 && grp[r.feed] === "intel").length || "",
   };
 }
@@ -184,11 +183,10 @@ function Main() {
       {view === "brief" && <Brief />}
       {view === "ai" && <AiHistory />}
       {(view === "kev" || view === "critical") && <ListView key={view} kind={view} />}
-      {view === "knvd" && <Knvd />}
+      {view === "domestic" && <Domestic key={param} />}
       {view === "intel" && <Intel />}
       {view === "upd" && <Updates />}
       {view === "pkg" && <Packages />}
-      {view === "kisa" && <Kisa />}
       {view === "insights" && <Insights />}
       {view === "sources" && <Sources />}
       {view === "routine" && <Routine />}

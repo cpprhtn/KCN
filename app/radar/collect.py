@@ -22,6 +22,7 @@ import re
 import shutil
 import statistics
 import subprocess
+import time
 import urllib.request
 import zipfile
 
@@ -370,8 +371,11 @@ def fetch_mal(work, today):
     return out
 
 
-KISA_VENDOR = re.compile(r"^(.+?)\s*제품\s*보안\s*업데이트\s*권고")
+KISA_VENDOR = re.compile(r"^(.+?)\s*(?:제품\s*)?보안\s*(?:업데이트|조치)\s*권고")
 KISA_VENDOR2 = re.compile(r"^([A-Za-z0-9][A-Za-z0-9.+_ -]{0,30}?)\s*(?:신규\s*)?(?:보안\s*)?취약점")
+KISA_VENDOR3 = re.compile(r"^([A-Za-z0-9가-힣.+_-]+)(?:\s+[A-Za-z0-9가-힣.+_-]+)?\s*(?:대상|이용자|사용자)\b")
+KISA_BODY_VENDOR = re.compile(r"o\s+([A-Za-z0-9가-힣.+_ -]{2,30}?)(?:社)?(?:는|은)\s")
+KISA_DETAIL_MAX = 15      # notice bodies fetched per run (new notices first; the rest on later runs)
 
 
 def kisa_norm(it):
@@ -388,36 +392,28 @@ def kisa_norm(it):
         return None
     vm = KISA_VENDOR.match(title)
     vm2 = None if vm else KISA_VENDOR2.match(title)
-    return {"ntt": ntt, "title": title, "date": date,
-            "url": f"https://www.boho.or.kr/kr/bbs/view.do?bbsId=B0000133&nttId={ntt}&menuNo=205020",
-            "vendor": (vm or vm2).group(1).strip() if (vm or vm2) else "", "kind": "update" if vm else ("vuln" if vm2 else "notice"),
-            "cves": sorted(set(re.findall(r"CVE-\d{4}-\d{4,}", title)))}
+    vm3 = None if (vm or vm2) else KISA_VENDOR3.match(title)
+    vendor = (vm or vm2 or vm3).group(1).strip() if (vm or vm2 or vm3) else ""
+    out = {"ntt": ntt, "title": title, "date": date,
+           "url": f"https://www.boho.or.kr/kr/bbs/view.do?bbsId=B0000133&nttId={ntt}&menuNo=205020",
+           "vendor": vendor, "kind": "update" if vm else ("vuln" if vm2 else "notice"),
+           "cves": sorted(set(re.findall(r"CVE-\d{4}-\d{4,}", title)))}
+    if it.get("body"):
+        kisa_add_body(out, {"body": it["body"], "cves": it.get("cves") or []})
+    return out
 
 
-def _iter_zips(days, workers=4):
-    """Yield (day, ZipFile|None) in order while keeping at most `workers` downloads in memory."""
-    def fetch(d):
-        try:
-            return zipfile.ZipFile(io.BytesIO(get(ZIP_URL.format(d=d), 300)))
-        except Exception as e:
-            log.warning("zip failed %s %s", d, e)
-            return None
-    with cf.ThreadPoolExecutor(workers) as ex:
-        pending = collections.deque()
-        it = iter(days)
-        for d in it:
-            pending.append((d, ex.submit(fetch, d)))
-            if len(pending) >= workers:
-                break
-        while pending:
-            d, fut = pending.popleft()
-            nxt = next(it, None)
-            if nxt is not None:
-                pending.append((nxt, ex.submit(fetch, nxt)))
-            yield d, fut.result()
+def kisa_add_body(k, detail):
+    """Merge a fetched notice body into a normalized notice: body text, CVEs from the body, vendor fallback."""
+    k["body"] = detail.get("body") or ""
+    k["cves"] = sorted(set(k.get("cves") or []) | set(detail.get("cves") or []))
+    if not k.get("vendor"):
+        m = KISA_BODY_VENDOR.search(k["body"])
+        if m:
+            k["vendor"] = m.group(1).strip()
+    return k
 
 
-# ======================================================================= main
 def run(full=False, kisa_items=None, skip_kisa=False, skip_packages=False):
     """One collection run. Returns the summary dict. kisa_items overrides the boho.or.kr scrape (testing)."""
     work = config.WORK_DIR
@@ -694,11 +690,26 @@ def _run(conn, full_flag, kisa_override, skip_kisa, skip_packages, WORK, now, to
                 if n:
                     if n["ntt"] not in kisa_map and n["date"] >= (today - dt.timedelta(days=KISA_KEEP_DAYS)).isoformat():
                         kisa_new += 1
+                    prev = kisa_map.get(n["ntt"])
+                    if prev and prev.get("body") and not n.get("body"):
+                        kisa_add_body(n, prev)      # keep the body fetched on an earlier run
                     kisa_map[n["ntt"]] = n
             kisa_status = "ok"
         else:
             kisa_status = "failed"
     keep_from = (today - dt.timedelta(days=KISA_KEEP_DAYS)).isoformat()
+    # notice bodies: affected products, versions and CVEs are only in the body, not the list page
+    if kisa_override is None and not skip_kisa and config.KISA_ENABLED and kisa_status == "ok":
+        todo = sorted([k for k in kisa_map.values() if "body" not in k and k["date"] >= keep_from], key=lambda k: k["date"], reverse=True)
+        got = 0
+        for k in todo[:KISA_DETAIL_MAX]:
+            d = kisa_mod.fetch_detail(k["url"])
+            if d:
+                kisa_add_body(k, d)
+                got += 1
+            time.sleep(0.5)
+        if todo:
+            log.info("KISA 본문 %d/%d건 (남은 %d건은 다음 수집 때)", got, min(len(todo), KISA_DETAIL_MAX), max(0, len(todo) - KISA_DETAIL_MAX))
     kisa_items = sorted([k for k in kisa_map.values() if k["date"] >= keep_from], key=lambda k: (k["date"], k["ntt"]), reverse=True)
 
     # ---------- packages

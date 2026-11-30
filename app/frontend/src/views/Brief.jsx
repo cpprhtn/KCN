@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon.jsx";
 import { Badge, CveLink, ExtLink, GroupAction, ItemAction, useFlash } from "../components/common.jsx";
 import { MineCard } from "../components/Stack.jsx";
 import { slotLabel, SummaryBody } from "./AiHistory.jsx";
-import { groupOf, rssText } from "./Knvd.jsx";
+import { groupOf, leadOf, rssText } from "./Knvd.jsx";
 
 export default function Brief() {
   return (
@@ -32,10 +32,13 @@ function VRow({ pill, pillText, it, kind }) {
   const { data } = useApp();
   let body;
   if (kind === "kisa") {
+    // a merged domestic notice (lib/domestic.js): KISA 보호나라 and/or KNVD
     const rel = kisaRelated(data, it);
+    const lead = leadOf(it.body);
     body = <>
-      <div className="v-line"><ExtLink href={it.url}>{it.title}</ExtLink><span className="date">KISA {it.date}</span></div>
-      <div className="ko-en">{rel.kev.length ? "같은 벤더 KEV(실제 악용) 최근 30일 " + rel.kev.length + "건. KISA 원문에서 해당 버전을 확인하세요." : "KISA 업데이트 권고. 원문에서 해당 제품·버전을 확인하세요."}</div>
+      <div className="v-line"><ExtLink href={it.link}>{it.title}</ExtLink><span className="date">{(it.srcs.includes("kisa") ? "KISA " : "KNVD ") + it.date}</span></div>
+      <div className="ko">{lead || "원문에서 해당 제품·버전을 확인하세요."}</div>
+      {rel.kev.length > 0 && <div className="ko-en">같은 벤더·CVE의 실제 악용(KEV) 최근 30일 {rel.kev.length}건</div>}
     </>;
   } else if (kind === "update") {
     const gt = groupText(data, it);
@@ -89,12 +92,12 @@ function Verdict() {
         </button>
       </div>
       <ul className="v-list">
-        {v && v.shown.map((r) => <VRow key={r.kind + r.it.id} {...r} />)}
+        {v && v.shown.map((r) => <VRow key={r.kind + (r.it.id || r.it.key)} {...r} />)}
         {v && v.more.length > 0 && (
           <li className="v-old">
             <details>
               <summary>{v.more.length}건 더 보기</summary>
-              <ul className="v-list">{v.more.map((r) => <VRow key={r.kind + r.it.id} {...r} />)}</ul>
+              <ul className="v-list">{v.more.map((r) => <VRow key={r.kind + (r.it.id || r.it.key)} {...r} />)}</ul>
             </details>
           </li>
         )}

@@ -15,7 +15,7 @@ export function rssText(data, it) {
 }
 
 // First prose lines of the body ("□ 개요" section on KNVD), without tables or URLs.
-function leadOf(body) {
+export function leadOf(body) {
   const out = [];
   for (const raw of (body || "").split("\n")) {
     const l = raw.trim();
@@ -29,13 +29,13 @@ function leadOf(body) {
 }
 
 const URL_RE = /(https?:\/\/[^\s<>"')]+)/g;
-function Linkify({ text }) {
+export function Linkify({ text }) {
   const parts = text.split(URL_RE);
   return parts.map((p, i) => (i % 2 ? <ExtLink key={i} href={p}>{p}</ExtLink> : <Fragment key={i}>{p}</Fragment>));
 }
 
 // Renders KNVD's plain-text body: "□ 제목" headings, "| a | b |" tables, "o" bullets.
-function Body({ body }) {
+export function Body({ body }) {
   const blocks = [];
   let table = null, list = null;
   const flush = () => {

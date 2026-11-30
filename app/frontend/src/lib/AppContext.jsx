@@ -4,7 +4,9 @@ import { initialListState, PAGE } from "./list.js";
 import { EMPTY_STACK, stackMatcher } from "./stack.js";
 import { useData } from "./useData.js";
 
-export const VIEWS = ["brief", "ai", "kev", "knvd", "intel", "upd", "pkg", "kisa", "critical", "insights", "sources", "routine", "scan", "search", "cve"];
+export const VIEWS = ["brief", "ai", "kev", "domestic", "intel", "upd", "pkg", "critical", "insights", "sources", "routine", "scan", "search", "cve"];
+// Old tabs merged into 국내 공지: #knvd / #kisa open it with that source picked.
+const ALIAS = { knvd: ["domestic", "knvd"], kisa: ["domestic", "kisa"] };
 export const REF_VIEWS = ["sources", "routine", "insights"];
 
 const Ctx = createContext(null);
@@ -15,6 +17,7 @@ function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
   const i = h.indexOf("/");
   const v = i < 0 ? h : h.slice(0, i), p = i < 0 ? "" : h.slice(i + 1);
+  if (ALIAS[v]) return ALIAS[v];
   return VIEWS.includes(v) ? [v, p] : ["brief", ""];
 }
 const hashOf = (v, p) => "#" + v + (p ? "/" + encodeURIComponent(p) : "");
@@ -35,6 +38,7 @@ export function AppProvider({ children }) {
 
   // push=true adds a history entry so the back button returns to the previous screen.
   const setView = useCallback((v, push = true, p = "") => {
+    if (ALIAS[v]) [v, p] = ALIAS[v];
     if (!VIEWS.includes(v)) { v = "brief"; p = ""; }
     setRoute([v, p]);
     setList((s) => ({ ...s, shown: PAGE }));

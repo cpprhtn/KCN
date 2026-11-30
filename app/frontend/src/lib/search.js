@@ -46,7 +46,7 @@ export function searchAll(data, summary, query) {
     .map((k) => ({ id: "kisa:" + k.ntt, href: k.url, title: k.title, sub: "KISA 보호나라", date: k.date, cves: k.cves || [] }));
   const rssHits = data.rss.items.filter((r) => has(q, r.title, r.body, r.cves.join(" "), koOf(data, "rss:" + r.feed + ":" + r.id + ":t")));
   rssHits.filter((r) => grpOf(r) === "knvd").forEach((r) => dom.push({ id: "rss:" + r.feed + ":" + r.id, href: r.link, title: r.title, sub: "KNVD", date: r.date, cves: r.cves }));
-  push("domestic", "국내 공지", "knvd", dom);
+  push("domestic", "국내 공지", "domestic", dom);
   push("intel", "해외 소식", "intel", rssHits.filter((r) => grpOf(r) === "intel")
     .map((r) => ({ id: "rss:" + r.feed + ":" + r.id, href: r.link, title: koOf(data, "rss:" + r.feed + ":" + r.id + ":t") || r.title, sub: r.feed, date: r.date, cves: r.cves })));
 

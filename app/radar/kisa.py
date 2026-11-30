@@ -1,7 +1,10 @@
-"""KISA 보호나라 보안공지 list scraper.
+"""KISA 보호나라 보안공지 scraper.
 
-Returns [{"title", "date", "url"}] (the shape collect.kisa_norm expects), or None when nothing could be read.
+fetch() returns [{"title", "date", "url"}] (the shape collect.kisa_norm expects), or None when nothing could be read.
 The list page is server-rendered: a <table> with 번호 | 제목(link to view.do?...nttId=N) | 조회수 | 첨부 | 게시일.
+
+fetch_detail(url) reads one notice (view.do). Its body sits in <div class="content_html"> and uses the same
+"□ 개요 / o ..." layout as KNVD; tables become "| a | b |" rows so the page renders them like KNVD bodies.
 """
 import html
 import logging
@@ -9,7 +12,7 @@ import re
 import time
 import urllib.request
 
-from . import config
+from . import config, rss
 
 log = logging.getLogger("radar.kisa")
 
@@ -95,3 +98,43 @@ def fetch(pages=None):
         return None
     log.info("KISA %s건 (%s페이지)", len(items), ok_pages)
     return items
+
+
+CONTENT_RE = re.compile(r"<div\b[^>]*class=[\"']content_html[\"'][^>]*>", re.I)
+TR_RE = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.S | re.I)
+CELL_RE = re.compile(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", re.S | re.I)
+TABLE_TAG_RE = re.compile(r"</?(?:table|thead|tbody)\b[^>]*>", re.I)
+ROW_GAP_RE = re.compile(r"(\|[^\n]*\|)\n\n(?=\|)")
+CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}")
+BODY_MAX = 4000
+
+
+def _row(m):
+    cells = [_text(c).replace("|", "/") for c in CELL_RE.findall(m.group(1))]
+    return "\n| " + " | ".join(cells) + " |\n" if cells else ""
+
+
+def parse_detail(page_html):
+    """-> {"body": plain text, "cves": [...]} or None when the page has no notice body."""
+    m = CONTENT_RE.search(page_html or "")
+    if not m:
+        return None
+    end = page_html.find("<script", m.end())
+    seg = page_html[m.end():end if end > 0 else m.end() + 80000]
+    seg = TABLE_TAG_RE.sub("\n", TR_RE.sub(_row, seg))
+    text = rss.clean_html(seg)
+    # each table row is one line; drop the blank lines clean_html leaves between them
+    while ROW_GAP_RE.search(text):
+        text = ROW_GAP_RE.sub(r"\1\n", text)
+    if not text:
+        return None
+    return {"body": text[:BODY_MAX], "cves": sorted(set(CVE_RE.findall(text)))}
+
+
+def fetch_detail(url):
+    try:
+        return parse_detail(_get(url, tries=2))
+    except Exception as e:
+        log.warning("KISA 본문 실패 %s: %s", url, e)
+        return None
+

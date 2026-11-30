@@ -69,8 +69,8 @@ export function stackHits(data, mine, done = {}, since = { kev: 30, critical: 14
   add("critical", "critical", data.critical, (x) => x.published, (x) => x.id, (x) => (x.kev || x.exploitation === "active" ? 8 : 5));
   add("ghsa", "pkg", data.pkg.ghsa || [], (x) => x.pub, (x) => "pkg:" + x.id, (x) => (x.kev ? 8 : x.sev === "C" ? 5 : 3));
   add("upd", "upd", data.updates, (x) => x.date, (x) => x.gid, (x) => (x.kev.length ? 8 : x.maxScore >= 9 ? 4 : 2));
-  add("kisa", "kisa", data.kisa, (x) => x.date, (x) => "kisa:" + x.ntt, () => 3);
-  add("rss", "knvd", data.rss.items, (x) => x.date, (x) => "rss:" + x.feed + ":" + x.id, () => 1);
+  add("kisa", "domestic", data.kisa, (x) => x.date, (x) => "kisa:" + x.ntt, () => 3);
+  add("rss", "domestic", data.rss.items, (x) => x.date, (x) => "rss:" + x.feed + ":" + x.id, () => 1);
   return out.sort((a, b) => b.rank - a.rank || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 

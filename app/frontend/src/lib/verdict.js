@@ -1,9 +1,12 @@
 import { daysAgo, enName, fixText, groupFix, groupText, hasSig, isRce, koOf, riskScore, uniq } from "./util.js";
+import { urgentDomestic } from "./domestic.js";
 
 const MAX_SHOWN = 4;
 
-// Today's call: new KEV in 7 days first, then remote/no-auth Critical with an exploit signal in 14 days.
+// Today's call: new KEV in 7 days first, then urgent domestic notices (KISA·KNVD) and remote/no-auth Critical
+// with an exploit signal in 14 days.
 // Returns { head, cls, sub, shown:[row], more:[row], all:[row] } where row = { pill, pillText, it, kind }.
+// kind "kisa" rows carry a merged domestic notice (lib/domestic.js) as it.
 export function computeVerdict(data, done) {
   const from7 = daysAgo(7), from14 = daysAgo(14);
   const k7 = data.kev.filter((v) => v.added >= from7 && !done[v.id]).sort((a, b) => riskScore(b, "kev") - riskScore(a, "kev"));
@@ -12,21 +15,27 @@ export function computeVerdict(data, done) {
     .filter((c) => c.published >= from14 && isRce(c) && hasSig(c) && !c.kev && !done[c.id] && !k7ids.has(c.id))
     .sort((a, b) => riskScore(b, "critical") - riskScore(a, "critical"));
   const edgeN = k7.filter((v) => v.edge).length;
+  const dom = urgentDomestic(data, done, from7);
+  const domX = dom.filter((d) => d.exploit), domW = dom.filter((d) => !d.exploit);
 
-  if (!k7.length && !hot.length) {
+  if (!k7.length && !hot.length && !dom.length) {
     return { head: "지난 7일 새로 확인된 실제 악용이 없습니다", cls: "ok", sub: "고위험 신규 목록은 왼쪽 메뉴에서 볼 수 있습니다.", shown: [], more: [], all: [] };
   }
-  const head = k7.length ? "지난 7일 실제 악용 " + k7.length + "건이 새로 확인됐습니다" : "즉시 위험한 고위험 취약점 " + hot.length + "건";
+  const head = k7.length ? "지난 7일 실제 악용 " + k7.length + "건이 새로 확인됐습니다"
+    : hot.length ? "즉시 위험한 고위험 취약점 " + hot.length + "건" : "국내 긴급 공지 " + dom.length + "건";
   const sub = [
     k7.length && edgeN ? "그중 VPN·방화벽 같은 경계 장비 " + edgeN + "건" : "",
     hot.length && k7.length ? "최근 2주 고위험 중 인증 없이 원격 + 공격 코드 공개 " + hot.length + "건" : "",
+    dom.length && (k7.length || hot.length) ? "국내 긴급 공지 " + dom.length + "건" : "",
     "처리했으면 각 항목의 ‘확인함’을 누르세요",
   ].filter(Boolean).join(" · ");
   const all = [
     ...k7.slice(0, 20).map((it) => ({ pill: "p1", pillText: "실제 악용", it, kind: "kev" })),
+    ...domX.slice(0, 4).map((d) => ({ pill: "p1", pillText: "국내 긴급", it: d.n, kind: "kisa" })),
     ...hot.slice(0, 8).map((it) => ({ pill: "p2", pillText: "즉시 위험", it, kind: "critical" })),
+    ...domW.slice(0, 4).map((d) => ({ pill: "p2", pillText: "국내 주의", it: d.n, kind: "kisa" })),
   ];
-  return { head, cls: k7.length ? "p1" : "p2", sub, shown: all.slice(0, MAX_SHOWN), more: all.slice(MAX_SHOWN), all };
+  return { head, cls: k7.length || domX.length ? "p1" : "p2", sub, shown: all.slice(0, MAX_SHOWN), more: all.slice(MAX_SHOWN), all };
 }
 
 export function reportText(data, verdict) {
@@ -34,7 +43,7 @@ export function reportText(data, verdict) {
   const L = [], gen = new Date(data.meta.generatedAt).toLocaleDateString("ko-KR");
   L.push("[KCN] " + gen + " 기준", "", "■ 오늘 판정: " + verdict.head);
   verdict.all.forEach(({ pillText, it, kind }) => {
-    if (kind === "kisa") { L.push("- [" + pillText + "] KISA " + it.date + " " + it.title + " " + it.url); return; }
+    if (kind === "kisa") { L.push("- [" + pillText + "] 국내 공지 " + it.date + " " + it.title + " " + it.link); return; }
     if (kind === "update") {
       const gf = groupFix(it);
       L.push("- [" + pillText + "] " + it.vendor + " 보안 업데이트 (" + it.date + "): " + groupText(data, it).t + (gf ? " (버전: " + gf + ")" : "") + ((it.refs || [])[0] ? " " + it.refs[0] : ""));
