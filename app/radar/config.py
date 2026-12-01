@@ -26,7 +26,21 @@ TRANSLATE_INTERVAL_MIN = _int("TRANSLATE_INTERVAL_MIN", 10)
 SEED_DIR = os.environ.get("SEED_DIR", "/seed")
 WORK_DIR = os.environ.get("WORK_DIR", "/tmp/radar-work")
 
-# LibreTranslate
+# Translation engine: "openai" (GPT, default) or "libretranslate"
+TRANSLATE_ENGINE = os.environ.get("TRANSLATE_ENGINE", "openai").strip().lower()
+
+# GPT translation: its own key, separate from the briefing's OPENAI_API_KEY
+TRANSLATE_OPENAI_API_KEY = os.environ.get("TRANSLATE_OPENAI_API_KEY", "").strip()
+TRANSLATE_OPENAI_BASE_URL = os.environ.get("TRANSLATE_OPENAI_BASE_URL", "").strip() or os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
+TRANSLATE_MODEL = os.environ.get("TRANSLATE_MODEL", "gpt-6.1-terra").strip()
+# reasoning models: minimal|low|medium|high. Empty = not sent.
+TRANSLATE_REASONING_EFFORT = os.environ.get("TRANSLATE_REASONING_EFFORT", "").strip().lower()
+TRANSLATE_BATCH = max(1, _int("TRANSLATE_BATCH", 30))              # texts combined into one request
+TRANSLATE_CONCURRENCY = max(1, _int("TRANSLATE_CONCURRENCY", 2))   # requests in flight
+TRANSLATE_MAX_TOKENS = _int("TRANSLATE_MAX_TOKENS", 16000)         # per request, includes reasoning tokens
+TRANSLATE_TIMEOUT = _int("TRANSLATE_TIMEOUT", 300)
+
+# LibreTranslate (TRANSLATE_ENGINE=libretranslate)
 LT_URL = os.environ.get("LT_URL", "http://libretranslate:5000").rstrip("/")
 LT_API_KEY = os.environ.get("LT_API_KEY", "")
 LT_SOURCE = os.environ.get("LT_SOURCE", "en")

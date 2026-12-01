@@ -221,7 +221,7 @@ function Main() {
       {view === "search" && <Search />}
       {view === "cve" && <CveDetail key={param} />}
 
-      <p className="muted small">서버에서 정해진 일정에 자동 갱신됩니다(CVE·KEV 매일, KNVD RSS 30분마다, 해외 소식 1시간마다, AI 요약 7시·12시·19시). 한국어 설명은 LibreTranslate 기계 번역이라 어색할 수 있으니 원문(영문)과 벤더 공지를 함께 확인하세요. 데이터: CISA KEV(GitHub 공식 미러), CVE List V5(CVEProject/cvelistV5), CISA Vulnrichment(SSVC), KISA KNVD·보호나라, 해외 정부·CERT·제조사 PSIRT·익스플로잇·보안 뉴스 RSS, FIRST EPSS. CVSS는 CNA 점수를 우선하고, 없으면 CISA ADP 점수를 씁니다. "경계 장비"는 벤더·제품명 기반 추정입니다. 조치 판단은 벤더 공지로 최종 확인하세요.</p>
+      <p className="muted small">서버에서 정해진 일정에 자동 갱신됩니다(CVE·KEV 매일, KNVD RSS 30분마다, 해외 소식 1시간마다, AI 요약 7시·12시·19시). 한국어 설명은 AI(GPT) 기계 번역이라 어색할 수 있으니 원문(영문)과 벤더 공지를 함께 확인하세요. 데이터: CISA KEV(GitHub 공식 미러), CVE List V5(CVEProject/cvelistV5), CISA Vulnrichment(SSVC), KISA KNVD·보호나라, 해외 정부·CERT·제조사 PSIRT·익스플로잇·보안 뉴스 RSS, FIRST EPSS. CVSS는 CNA 점수를 우선하고, 없으면 CISA ADP 점수를 씁니다. "경계 장비"는 벤더·제품명 기반 추정입니다. 조치 판단은 벤더 공지로 최종 확인하세요.</p>
       <footer className="site-foot">
         <span>만들고 관리하는 사람</span>
         <a href="https://github.com/cpprhtn" target="_blank" rel="noopener">GitHub · cpprhtn ↗</a>

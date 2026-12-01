@@ -7,7 +7,7 @@ import { Term } from "../components/Term.jsx";
 
 const STEP = 30;
 
-// Korean title/lead for an entry: as published, or LibreTranslate's output for English feeds.
+// Korean title/lead for an entry: as published, or the machine translation for English feeds.
 export function rssText(data, it) {
   const base = "rss:" + it.feed + ":" + it.id;
   if (it.lang !== "en") return { title: it.title, lead: leadOf(it.body), mt: false, pending: false };
@@ -240,7 +240,7 @@ export function FeedView({ group }) {
             )}
           {older.err && <span className="small muted">{older.err}</span>}
         </div>
-        <p className="muted small">처음 화면에는 최근 {days}일 글이 보이고, 그보다 오래된 글은 데이터베이스에서 불러옵니다. 영어로 된 글은 LibreTranslate로 한국어 번역해 보여 주며(원문은 제목에 마우스를 올리거나 본문에서 확인), 번역이 끝나기 전에는 원문이 그대로 보입니다.{group === "news" ? " 보안 뉴스의 \"악용\" 보도는 KEV·제조사 공지로 다시 확인하세요." : ""}</p>
+        <p className="muted small">처음 화면에는 최근 {days}일 글이 보이고, 그보다 오래된 글은 데이터베이스에서 불러옵니다. 영어로 된 글은 AI(GPT)로 한국어 번역해 보여 주며(원문은 제목에 마우스를 올리거나 본문에서 확인), 번역이 끝나기 전에는 원문이 그대로 보입니다.{group === "news" ? " 보안 뉴스의 \"악용\" 보도는 KEV·제조사 공지로 다시 확인하세요." : ""}</p>
       </>}
     </FilterSection>
   );

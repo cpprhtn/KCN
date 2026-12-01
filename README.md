@@ -1,4 +1,4 @@
-# KCN — 취약점 모니터링 서버 (React + FastAPI + PostgreSQL + LibreTranslate)
+# KCN — 취약점 모니터링 서버 (React + FastAPI + PostgreSQL + GPT 번역)
 
 아티팩트로 돌던 "크리티컬 취약점 레이더"를 자체 서버에 올리는 버전입니다.
 화면(HTML/JS/CSS)과 수집 로직은 원본과 같고, 바뀐 부분은 다음과 같습니다.
@@ -6,7 +6,7 @@
 | 원본 (아티팩트) | 서버판 |
 |---|---|
 | 상태를 `data/*.json` 파일로 보관 | **PostgreSQL** 테이블에 보관 |
-| 한국어 한 줄 요약을 사람이(Claude가) 작성 | **LibreTranslate**(en→ko) 기계 번역, 백그라운드 큐 |
+| 한국어 한 줄 요약을 사람이(Claude가) 작성 | **GPT**(en→ko) 기계 번역, 백그라운드 큐에서 여러 문장을 한 요청에 묶어 번역 |
 | KISA 공지를 외부에서 가져와 넘겨줌 | worker가 boho.or.kr 목록을 **직접 수집** |
 | 예약 작업으로 하루 한 번 | worker 컨테이너 안 cron (`COLLECT_CRON`) |
 | CSV는 아티팩트 다운로드 기능 | 브라우저 일반 다운로드 |
@@ -26,15 +26,15 @@
                      │  db (PostgreSQL 16)  │
                      └──────────────────────┘
                                      ▲ 상태·스냅샷·번역 쓰기
-┌──────────────────┐  /translate  ┌────────┐   CISA KEV, cvelistV5, GitHub Advisory, OpenSSF,
-│ libretranslate   │ ◀─────────── │ worker │ ─ KISA 보호나라, KNVD RSS,
-│ (en,ko 모델)      │              └────────┘   해외 정부·CERT·PSIRT·익스플로잇·뉴스 RSS, EPSS
+┌──────────────────┐  번역·요약    ┌────────┐   CISA KEV, cvelistV5, GitHub Advisory, OpenSSF,
+│ OpenAI API (GPT) │ ◀─────────── │ worker │ ─ KISA 보호나라, KNVD RSS,
+│                  │              └────────┘   해외 정부·CERT·PSIRT·익스플로잇·뉴스 RSS, EPSS
 └──────────────────┘
 ```
 
 - **web**: FastAPI. `/`에 정적 페이지, `/data/<name>.json`은 DB의 `snapshots` 테이블에서 바로 내려줍니다(gzip·ETag 캐시).
-- **worker**: `COLLECT_CRON`마다 수집 → 스냅샷 갱신 → 번역 대기열 정리. 사이사이 번역 대기열을 LibreTranslate로 처리합니다.
-- **libretranslate**: 내부망 전용(포트 비공개). 첫 기동 때 en↔ko 모델을 받습니다.
+- **worker**: `COLLECT_CRON`마다 수집 → 스냅샷 갱신 → 번역 대기열 정리. 사이사이 번역 대기열을 GPT로 처리합니다(번역 전용 키 `TRANSLATE_OPENAI_API_KEY`).
+- **libretranslate**(선택): `TRANSLATE_ENGINE=libretranslate`와 `COMPOSE_PROFILES=libretranslate`를 넣었을 때만 뜹니다. 내부망 전용, 첫 기동 때 en↔ko 모델을 받습니다.
 
 ## 빠르게 시작
 
@@ -54,9 +54,9 @@ docker compose logs -f worker
 1. **seed/** 폴더에 원본 아티팩트의 마지막 데이터가 들어 있습니다. DB가 비어 있으면 worker가 이걸 먼저 넣습니다.
    - seed의 커서가 CVE deltaLog 보관 기간(약 30일) 안이면 **증분 수집**(1~2분)으로 바로 최신화됩니다.
    - 30일이 지났거나 seed를 지우면 **전체 재구축**: 최근 90일치 일별 CVE 압축본을 받아 다시 만듭니다(네트워크에 따라 10~30분, 메모리 1GB 안팎).
-   - seed의 한국어 요약(약 400건, 사람이 쓴 문장)은 `seed` 엔진으로 들어가며 기계 번역이 덮어쓰지 않습니다. 전부 LibreTranslate로 바꾸고 싶으면 `ko-reset --seed`.
-2. **LibreTranslate**는 모델을 내려받는 동안 응답하지 않습니다. worker는 1분마다 확인하다가 준비되면 번역을 시작합니다.
-3. 번역 대기열은 처음에 수천 건(KEV 90일 → 최근 Critical → 제품 업데이트 → 패키지 권고 → 15~90일 Critical 순)입니다. CPU에 따라 첫 소진에 1~3시간 걸릴 수 있고, 그동안 페이지는 영문 원문/한국어 템플릿 문장으로 보입니다. 이후에는 하루 수십~수백 건만 새로 번역합니다.
+   - seed의 한국어 요약(약 400건, 사람이 쓴 문장)은 `seed` 엔진으로 들어가며 기계 번역이 덮어쓰지 않습니다. 전부 기계 번역으로 바꾸고 싶으면 `ko-reset --seed`.
+2. **번역**은 `TRANSLATE_OPENAI_API_KEY`가 있어야 시작합니다(요약용 `OPENAI_API_KEY`와 별개). 키가 없거나 키·모델이 잘못되면 번역만 멈추고, 대기열은 그대로 남아 있다가 설정을 고치면 이어서 번역합니다.
+3. 번역 대기열은 처음에 수천 건(KEV 90일 → 최근 Critical → 제품 업데이트 → 패키지 권고 → 15~90일 Critical 순)입니다. `TRANSLATE_BATCH`(30)건씩 한 요청에 묶어 보내므로 수천 건이면 요청 수는 백 단위입니다. 그동안 페이지는 영문 원문/한국어 템플릿 문장으로 보입니다. 이후에는 하루 수십~수백 건만 새로 번역합니다.
 
 ## 화면 (React)
 
@@ -79,7 +79,7 @@ worker가 `RSS_INTERVAL_MIN`(기본 30분)마다 아래 피드를 읽습니다.
 피드에는 최신 10건 정도만 나오기 때문에, 읽은 글은 모두 `rss_items` 테이블에 쌓고 지우지 않습니다. 화면의 **KNVD** 탭은 최근 180일을 바로 보여 주고, 더 오래된 글은 "이전 기록 더 불러오기"로 DB에서 가져옵니다(`/api/rss`).
 
 - 다른 사이트의 RSS/Atom도 `RSS_FEEDS`에 `이름|표시 이름|URL`을 `;`로 이어 붙이면 같이 쌓입니다.
-- 글이 영어면(본문 대부분이 영문) 제목과 본문 앞부분을 LibreTranslate 번역 대기열에 넣고, 번역이 끝나면 화면에 한국어로 보여 줍니다("기계 번역" 표시, 원문은 마우스를 올리거나 본문에서 확인). KEV·CVE 등 다른 출처의 영어 설명도 원래대로 번역됩니다.
+- 글이 영어면(본문 대부분이 영문) 제목과 본문 앞부분을 번역 대기열에 넣고, 번역이 끝나면 화면에 한국어로 보여 줍니다("기계 번역" 표시, 원문은 마우스를 올리거나 본문에서 확인). KEV·CVE 등 다른 출처의 영어 설명도 원래대로 번역됩니다.
 - KNVD 글의 CVE가 KEV에 있으면 "실제 악용" 배지가 붙고, "오늘" 화면의 주간 타임라인과 AI 요약 입력에도 들어갑니다.
 
 ```bash
@@ -100,7 +100,7 @@ worker가 아래 피드를 `INTEL_INTERVAL_MIN`(기본 60분)마다 읽어 KNVD�
 
 - 목록을 바꾸려면 `.env`의 `INTEL_FEEDS`에 `이름|표시 이름|URL|종류`를 `;`로 이어 씁니다. 비우면 위 기본 목록, `INTEL_ENABLED=false`면 끕니다. RSS 2.0·Atom·RSS 1.0(RDF) 모두 읽습니다.
 - MSRC처럼 수천 건을 한 번에 내놓는 피드는 최근 `INTEL_MAX_AGE_DAYS`(60일) 안의 최신 `INTEL_MAX_PER_FETCH`(60건)만 저장하고, 기사 본문은 `INTEL_BODY_MAX`(3000자)까지만 보관합니다. 화면에는 최근 `INTEL_SNAPSHOT_DAYS`(30일)가 바로 보이고 그 전은 DB에서 불러옵니다.
-- 영어 글은 제목·본문 앞부분을 LibreTranslate 대기열에 넣습니다. KEV·최신 Critical 번역이 먼저 되도록 우선순위를 한 단계 낮췄습니다.
+- 영어 글은 제목·본문 앞부분을 번역 대기열에 넣습니다. KEV·최신 Critical 번역이 먼저 되도록 우선순위를 한 단계 낮췄습니다.
 - 본문에 "CVSS score 9.8"처럼 점수가 적혀 있으면(ZDI, Fortinet 등) 점수 칸에 보여 줍니다.
 
 ```bash
@@ -209,10 +209,14 @@ docker compose exec worker python -m radar ko-reset --seed
 | `COLLECT_ON_START` | `false` | worker 재시작 때마다 바로 한 번 수집 |
 | `WEB_BIND` / `WEB_PORT` | `0.0.0.0` / `8080` | 리버스 프록시 뒤라면 `127.0.0.1` |
 | `KISA_ENABLED` / `KISA_PAGES` | `true` / `3` | 보호나라 목록 몇 페이지(페이지당 10건)를 읽을지 |
-| `LT_IMAGE` | `libretranslate/libretranslate:latest` | 버전 고정하려면 `libretranslate/libretranslate:v1.9.6` 같은 태그로 |
-| `LT_THREADS` | `4` | LibreTranslate 번역 스레드 |
-| `LT_BATCH` / `LT_CONCURRENCY` | `8` / `2` | 한 요청에 묶는 문장 수 / 동시 요청 수 |
-| `LT_API_KEY` | 빈 값 | LibreTranslate에 API 키를 켰을 때만 |
+| `TRANSLATE_ENGINE` | `openai` | `openai`(GPT) 또는 `libretranslate` |
+| `TRANSLATE_OPENAI_API_KEY` | 빈 값 | 번역 전용 OpenAI 키 (요약 키와 별개). 비우면 번역 안 함 |
+| `TRANSLATE_OPENAI_BASE_URL` | `OPENAI_BASE_URL` | 다른 OpenAI 호환 주소를 쓸 때 |
+| `TRANSLATE_MODEL` / `TRANSLATE_REASONING_EFFORT` | `gpt-6.1-terra` / 빈 값 | 번역 모델과 추론 양(비우면 보내지 않음) |
+| `TRANSLATE_BATCH` / `TRANSLATE_CONCURRENCY` | `30` / `2` | 한 요청에 묶는 문장 수 / 동시 요청 수 |
+| `TRANSLATE_MAX_TOKENS` | `16000` | 요청당 최대 출력 토큰(추론 포함). 응답이 잘리면 묶음은 반으로 나눠 다시 보냄 |
+| `LT_IMAGE` / `LT_THREADS` | `libretranslate/libretranslate:latest` / `4` | LibreTranslate를 쓸 때만 |
+| `LT_BATCH` / `LT_CONCURRENCY` / `LT_API_KEY` | `8` / `2` / 빈 값 | LibreTranslate를 쓸 때만 |
 | `TRANSLATE_ARCHIVE` | `true` | 15~90일 지난 Critical까지 번역 (끄면 대기열이 약 절반) |
 | `TRANSLATE_PACKAGES` | `true` | GitHub 패키지 권고 요약 번역 |
 | `RSS_FEEDS` | KNVD 보안공지·공개 취약점 | `이름\|표시 이름\|URL` 을 `;`로 구분 |
@@ -245,7 +249,7 @@ radar.example.com {
 | `kev_cache` | KEV CVE 보강 정보 캐시 |
 | `kisa_notices` | KISA 공지 90일 |
 | `change_days` | 실행 간 변화(PoC 공개, 실제 악용 전환 등) 14일 |
-| `translations` | 한국어 문장. `engine` = libretranslate / manual / seed, `status` = pending / done / failed |
+| `translations` | 한국어 문장. `engine` = openai / libretranslate / manual / seed, `status` = pending / done / failed |
 | `runs` | 수집 실행 기록 (최근 500건) |
 | `kv_state` | RSS 피드별 마지막 수집 상태 |
 | `rss_items` | KNVD·해외 소식 RSS 글 전체 (지우지 않음) |
@@ -256,9 +260,9 @@ radar.example.com {
 
 ## 나가는 네트워크
 
-worker가 접속하는 곳: `raw.githubusercontent.com`, `github.com`(cvelistV5 릴리스 zip, advisory-database·malicious-packages git), `www.boho.or.kr`, `knvd.krcert.or.kr`(RSS), OpenAI API(`api.openai.com`, web 컨테이너도 `POST /api/summarize` 때 접속).
+worker가 접속하는 곳: `raw.githubusercontent.com`, `github.com`(cvelistV5 릴리스 zip, advisory-database·malicious-packages git), `www.boho.or.kr`, `knvd.krcert.or.kr`(RSS), OpenAI API(`api.openai.com`: 번역·요약, web 컨테이너도 `POST /api/summarize` 때 접속).
 해외 소식 RSS: `www.cisa.gov`, `cert.europa.eu`, `jvn.jp`, `api.msrc.microsoft.com`, `sec.cloudapps.cisco.com`, `filestore.fortinet.com`, `security.paloaltonetworks.com`, `www.zerodayinitiative.com`, `www.exploit-db.com`, `labs.watchtowr.com`, `feeds.feedburner.com`, `www.bleepingcomputer.com`, `www.securityweek.com`, `isc.sans.edu`. EPSS: `api.first.org`(AI 요약 때, worker·web).
-LibreTranslate는 첫 기동 때 모델 저장소(argos-net.com 등)에서 모델을 받습니다.
+LibreTranslate를 켜면 첫 기동 때 모델 저장소(argos-net.com 등)에서 모델을 받습니다.
 브라우저는 Google Fonts를 불러옵니다(막혀 있으면 시스템 글꼴로 표시).
 
 ## 참고

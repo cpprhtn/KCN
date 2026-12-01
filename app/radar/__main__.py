@@ -6,7 +6,7 @@
   python -m radar translate [--limit N] [--all] [--retry-failed]
   python -m radar seed DIR [--force] [--no-ko]
   python -m radar ko-set KEY "한국어 문장"     hand-written Korean (never overwritten by MT)
-  python -m radar ko-reset KEY | --seed    give KEY (or every seed row) back to LibreTranslate
+  python -m radar ko-reset KEY | --seed    give KEY (or every seed row) back to machine translation
   python -m radar rss                      poll the RSS feeds (RSS_FEEDS + INTEL_FEEDS) once
   python -m radar summarize [--dry-run]    write a ChatGPT briefing now
   python -m radar keygen                   new Ed25519 pair for SUMMARY_PRIVATE_KEY / POST /api/summarize

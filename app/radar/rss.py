@@ -12,7 +12,7 @@ entry it has ever seen in the rss_items table (never pruned). The browser reads 
 Entries that are mostly English are queued into the translations table under keys
   rss:<feed>:<guid>:t   (title)
   rss:<feed>:<guid>:d   (first part of the body)
-and LibreTranslate fills them in; the page shows the Korean text from the "ko" snapshot.
+and translate.py fills them in; the page shows the Korean text from the "ko" snapshot.
 """
 import datetime as dt
 import email.utils

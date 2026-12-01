@@ -33,8 +33,10 @@ services:
       timeout: 5s
       retries: 10
 
+  # TRANSLATE_ENGINE=libretranslate 일 때만 필요합니다. 켜려면 .env에 COMPOSE_PROFILES=libretranslate
   libretranslate:
     image: ${LT_IMAGE:-libretranslate/libretranslate:latest}
+    profiles: ["libretranslate"]
     restart: unless-stopped
     environment:
       LT_LOAD_ONLY: ${LT_LOAD_ONLY:-en,ko}      # 영어→한국어 모델만 받음 (첫 기동 때 다운로드)
@@ -82,6 +84,15 @@ services:
       <<: *app-env
       COLLECT_CRON: ${COLLECT_CRON:-40 8 * * *}
       COLLECT_ON_START: ${COLLECT_ON_START:-false}
+      # 번역: GPT(기본). 요약과 다른 키를 씁니다
+      TRANSLATE_ENGINE: ${TRANSLATE_ENGINE:-openai}
+      TRANSLATE_OPENAI_API_KEY: ${TRANSLATE_OPENAI_API_KEY:-}
+      TRANSLATE_OPENAI_BASE_URL: ${TRANSLATE_OPENAI_BASE_URL:-}
+      TRANSLATE_MODEL: ${TRANSLATE_MODEL:-gpt-6.1-terra}
+      TRANSLATE_REASONING_EFFORT: ${TRANSLATE_REASONING_EFFORT:-}
+      TRANSLATE_BATCH: ${TRANSLATE_BATCH:-30}
+      TRANSLATE_CONCURRENCY: ${TRANSLATE_CONCURRENCY:-2}
+      TRANSLATE_MAX_TOKENS: ${TRANSLATE_MAX_TOKENS:-16000}
       LT_URL: http://libretranslate:5000
       LT_API_KEY: ${LT_API_KEY:-}
       LT_BATCH: ${LT_BATCH:-8}
@@ -101,8 +112,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      libretranslate:
-        condition: service_started    # 모델 다운로드가 끝날 때까지 worker가 알아서 번역을 미룸
 
 volumes:
   pgdata:

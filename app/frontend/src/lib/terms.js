@@ -28,7 +28,7 @@ export const TERMS = {
   ghsa: { sec: "GitHub 보안 권고", dev: "GitHub 보안 권고",
     tip: "GitHub Advisory Database에서 검수한 오픈소스 패키지 보안 권고(GHSA)입니다." },
   mt: { sec: "기계 번역", dev: "자동 번역",
-    tip: "영문 원문을 LibreTranslate로 번역했습니다. 어색하면 원문을 함께 확인하세요." },
+    tip: "영문 원문을 AI(GPT)로 기계 번역했습니다. 어색하면 원문을 함께 확인하세요." },
   pending: { sec: "번역 대기 중", dev: "번역 대기 중",
     tip: "아직 번역하지 못해 원문이 그대로 보입니다. 번역은 서버에서 차례로 처리됩니다." },
   knvd: { gloss: "KNVD", tip: "KISA 보안취약점 정보포털입니다. 국내 제품 취약점과 보안공지를 한국어로 냅니다." },
