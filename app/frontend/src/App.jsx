@@ -19,6 +19,7 @@ import Sources from "./views/Sources.jsx";
 import Routine from "./views/Routine.jsx";
 import Scan from "./views/Scan.jsx";
 import Search from "./views/Search.jsx";
+import Infra from "./views/Infra.jsx";
 import CveDetail from "./views/CveDetail.jsx";
 
 export default function App() {
@@ -218,6 +219,7 @@ function Main() {
       {view === "sources" && <Sources />}
       {view === "routine" && <Routine />}
       {view === "scan" && <Scan />}
+      {view === "infra" && <Infra />}
       {view === "search" && <Search />}
       {view === "cve" && <CveDetail key={param} />}
 

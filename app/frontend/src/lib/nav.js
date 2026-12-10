@@ -1,5 +1,6 @@
 // Left menu: the screens people open every day sit at the top level; sub-tabs only split one kind of data.
 // Security staff and developers share one menu: 내 프로젝트 검사 and 패키지 보안 are top-level items too.
+// 인프라 분석 is the infra engineers' deep-dive (layers, patch SLA, hardening).
 export const GROUPS = [
   { key: "brief", icon: "today", label: "오늘", views: [["brief", "오늘"]] },
   { key: "kev", icon: "flame", label: "실제 악용", views: [["kev", "실제 악용"]] },
@@ -7,6 +8,7 @@ export const GROUPS = [
   { key: "domestic", icon: "flag", label: "국내 공지", views: [["domestic", "국내 공지"]] },
   { key: "intel", icon: "globe", label: "해외 권고", views: [["intel", "공식 권고"], ["news", "연구·뉴스"]] },
   { key: "upd", icon: "update", label: "제품 업데이트", views: [["upd", "제품 업데이트"]] },
+  { key: "infra", icon: "server", label: "인프라 분석", views: [["infra", "인프라 분석"]] },
   { key: "scan", icon: "search", label: "내 프로젝트 검사", views: [["scan", "내 프로젝트 검사"]] },
   { key: "pkg", icon: "box", label: "패키지 보안", views: [["pkg", "취약점"], ["mal", "악성 패키지"]] },
   { key: "ref", icon: "book", label: "리포트·자료", views: [["insights", "인사이트"], ["ai", "AI 요약 기록"], ["routine", "대응 루틴"], ["sources", "정보원"]] },

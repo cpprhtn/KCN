@@ -1,6 +1,7 @@
 """HTTP server: the static page plus /data/<name>.json served from PostgreSQL snapshots."""
 import contextlib
 import gzip
+import hmac
 import logging
 import threading
 import time
@@ -12,7 +13,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 
-from . import collect, config, db, rss, summary
+from . import collect, config, db, infra_ai, rss, summary
 
 log = logging.getLogger("radar.web")
 ALLOWED = set(collect.SNAPSHOT_NAMES)
@@ -176,6 +177,35 @@ def summarize(request: Request, payload: dict | None = Body(default=None)):
         return JSONResponse({"error": "이미 요약을 쓰는 중입니다"}, status_code=409)
     if r.get("failed"):
         return JSONResponse(r, status_code=502)
+    return r
+
+
+@app.get("/api/infra/ai")
+def infra_ai_get(id: int | None = None, limit: int = 20):
+    """Latest (or one) infra AI analysis plus the list of past ones."""
+    with pool.connection() as c:
+        with c.cursor() as cur:
+            doc = infra_ai.get(cur, id)
+            hist = infra_ai.history(cur, max(1, min(limit, 100)))
+    return {"enabled": infra_ai.enabled(), "tokenRequired": bool(config.INFRA_AI_TOKEN), "cooldownMin": config.INFRA_AI_COOLDOWN_MIN,
+            "nvdKey": bool(config.NVD_API_KEY), "topics": [{"key": k, "label": infra_ai.TOPICS[k]["label"]} for k in infra_ai.ORDER],
+            "days": list(infra_ai.DAYS), "doc": doc, "history": hist}
+
+
+@app.post("/api/infra/ai")
+def infra_ai_run(request: Request, payload: dict | None = Body(default=None)):
+    """Search NVD for the chosen topics now, have the model analyse them and return the result in this response.
+    Body: {"topics": ["ceph", "kernel", "virt", "network"], "days": 7}. Takes ~1-3 minutes."""
+    if config.INFRA_AI_TOKEN and not hmac.compare_digest(request.headers.get("x-kcn-token") or "", config.INFRA_AI_TOKEN):
+        return JSONResponse({"error": "토큰이 필요합니다", "tokenRequired": True}, status_code=401)
+    if not infra_ai.enabled():
+        return JSONResponse({"error": "OPENAI_API_KEY가 없거나 INFRA_AI_ENABLED=false 입니다"}, status_code=503)
+    p = payload or {}
+    r = infra_ai.analyze(p.get("topics") if isinstance(p.get("topics"), list) else None, p.get("days", 7))
+    if r.get("busy"):
+        return JSONResponse({"error": "다른 분석이 진행 중입니다. 잠시 뒤 다시 시도하세요"}, status_code=409)
+    if r.get("failed"):
+        return JSONResponse({"error": r["failed"]}, status_code=502)
     return r
 
 

@@ -69,6 +69,36 @@ npm install
 KCN_API=http://localhost:8080 npm run dev     # http://localhost:5173
 ```
 
+### 인프라 분석 (`#infra`)
+
+인프라 엔지니어용 심층 분석 화면입니다. 왼쪽 메뉴 **인프라 분석**에서 엽니다. 서버에 새 데이터를 요구하지 않고, 이미 내려받은 KEV·CVSS 9.0+·제품 업데이트를 브라우저에서 다시 분석합니다(`app/frontend/src/lib/infra.js`).
+
+- **계층 분류**: 경계·네트워크 장비, 파일 전송(MFT), 가상화·컨테이너, 원격관리(RMM·BMC), 인증·디렉터리, 메일·협업, 백업·스토리지, CI/CD, DB·메시징, 웹서버·WAS, 서버 OS. 벤더·제품명 키워드로 추정하며, 브라우저·오피스·모바일은 빠집니다.
+- **오늘 점검할 것**: 긴급 패치(P0, 기한 1일)·72시간 패치(P1, 기한 3일), 침해 흔적 점검, 최근 3일 인프라 업데이트 공지, 일상 점검(경계 장비 노출·백업·실패한 패치)을 체크리스트로 만듭니다. 항목마다 점검 순서(자산 확인 → 노출 확인 → 업데이트 버전 → 침해 흔적 → 적용 확인)와 기한 초과 일수를 보여 주고, 체크는 브라우저에 그날만 저장됩니다. 보고 복사에도 `[ ]`/`[x]`로 들어갑니다.
+- **계층별 위협 지도**: 실제 악용·30일 추세·원격 무인증·랜섬웨어·P0/P1·최고 EPSS·주요 벤더. 행을 누르면 아래 패치 큐와 체크리스트가 그 계층으로 좁혀집니다.
+- **패치 SLA(P0 24시간 ~ P3 정기)**: KEV/SSVC 악용, 인증 없는 원격, 외부 노출 계층, 랜섬웨어, 자동화, EPSS를 조합해 정합니다. 항목마다 CVSS 벡터, CWE·공격 유형, 공개→악용 속도, SSVC, 고정 버전, CISA 조치 문구를 함께 보여 줍니다.
+- **공격 유형·공격 경로·반복 악용 벤더·공개→악용 중간값·침해 흔적 점검 대상**, 계층별 **패치 전 임시 조치 체크리스트**, 인프라 제품 업데이트(30일), 보고용 텍스트 복사.
+
+### 인프라 AI 심층 분석 (Ceph·리눅스 커널·가상화·네트워크)
+
+인프라 분석 화면의 **AI 심층 분석** 카드에서 주제(Ceph·커널·가상화·네트워크)와 기간(3·7·14·30일)을 고르고 **AI 분석 요청**을 누르면, web 컨테이너가 그 요청 안에서 차례로(동기) 처리하고 결과를 바로 돌려줍니다(보통 1~3분).
+
+1. **NVD CVE API 2.0**에서 키워드로 해당 기간 공개 CVE를 받습니다: `Linux kernel`(항상), `ceph`, `QEMU`·`libvirt`·`Xen`, `Open vSwitch`·`FRRouting`.
+2. 커널 CVE는 패치 제목의 서브시스템으로 주제를 붙입니다: `net`·`netfilter`·`tcp`·`bridge`·NIC 드라이버 → 네트워크, `KVM`·`virtio`·`vhost`·`vfio`·`xen` → 가상화, `ceph`·`libceph`·`rbd` → Ceph.
+3. FIRST EPSS를 붙이고 KEV·EPSS·원격 무인증·CVSS 순으로 정렬해 상위 `INFRA_AI_MAX_ITEMS`(120)건을 GPT에 보냅니다.
+4. GPT가 주제별 위험도, CVE별 영향·조치·우선순위(P0~P3), 지금 할 조치, 오늘 점검할 것, 커널 업데이트 전략을 JSON으로 씁니다. 입력에 없는 CVE 번호는 서버가 지웁니다.
+5. 결과는 `infra_ai_history`에 쌓이고 화면에서 지난 분석을 고를 수 있습니다. 오늘 받은 분석의 점검 항목은 **오늘 점검할 것**에 "AI 제안"으로 들어갑니다.
+
+- 키: 요약과 같은 `OPENAI_API_KEY`·`OPENAI_BASE_URL`을 씁니다. 모델만 바꾸려면 `INFRA_AI_MODEL`.
+- NVD API 키(`NVD_API_KEY`)가 없으면 NVD 제한(30초에 5회) 때문에 요청을 6.5초 간격으로 보내 검색에만 40초쯤 걸립니다. 키를 넣으면 몇 초로 줄어듭니다.
+- 비용 보호: 같은 주제·기간을 `INFRA_AI_COOLDOWN_MIN`(30분) 안에 다시 요청하면 저장된 결과를 돌려주고, 동시에 하나만 실행합니다(나머지는 409). 외부에 열린 서버라면 `INFRA_AI_TOKEN`을 넣으세요. 화면에 토큰 입력 칸이 생기고, `X-KCN-Token` 헤더가 맞아야 실행됩니다.
+
+```bash
+curl -s -X POST localhost:8080/api/infra/ai -H 'Content-Type: application/json' \
+  -d '{"topics":["kernel","network"],"days":7}' | jq '{headline, actions}'
+curl -s "localhost:8080/api/infra/ai" | jq '.history[] | {id, at, headline}'
+```
+
 ## KNVD RSS (보안공지·공개 취약점)
 
 worker가 `RSS_INTERVAL_MIN`(기본 30분)마다 아래 피드를 읽습니다.
@@ -254,6 +284,7 @@ radar.example.com {
 | `kv_state` | RSS 피드별 마지막 수집 상태 |
 | `rss_items` | KNVD·해외 소식 RSS 글 전체 (지우지 않음) |
 | `summary_history` | ChatGPT 요약 전체 (지우지 않음) |
+| `infra_ai_history` | 인프라 AI 심층 분석 결과 전체 (지우지 않음) |
 | `cve_history` / `kisa_history` | 지금까지 수집한 CVE·KISA 공지 전체 (`cve_store`·`kisa_notices`는 90일만 유지) |
 
 백업은 `docker compose exec db pg_dump -U radar radar > radar.sql` 하나면 됩니다. 사라져도 전체 재구축으로 다시 만들 수 있고, 잃는 건 `ko-set`으로 직접 고친 문장뿐입니다.
@@ -261,7 +292,7 @@ radar.example.com {
 ## 나가는 네트워크
 
 worker가 접속하는 곳: `raw.githubusercontent.com`, `github.com`(cvelistV5 릴리스 zip, advisory-database·malicious-packages git), `www.boho.or.kr`, `knvd.krcert.or.kr`(RSS), OpenAI API(`api.openai.com`: 번역·요약, web 컨테이너도 `POST /api/summarize` 때 접속).
-해외 소식 RSS: `www.cisa.gov`, `cert.europa.eu`, `jvn.jp`, `api.msrc.microsoft.com`, `sec.cloudapps.cisco.com`, `filestore.fortinet.com`, `security.paloaltonetworks.com`, `www.zerodayinitiative.com`, `www.exploit-db.com`, `labs.watchtowr.com`, `feeds.feedburner.com`, `www.bleepingcomputer.com`, `www.securityweek.com`, `isc.sans.edu`. EPSS: `api.first.org`(AI 요약 때, worker·web).
+해외 소식 RSS: `www.cisa.gov`, `cert.europa.eu`, `jvn.jp`, `api.msrc.microsoft.com`, `sec.cloudapps.cisco.com`, `filestore.fortinet.com`, `security.paloaltonetworks.com`, `www.zerodayinitiative.com`, `www.exploit-db.com`, `labs.watchtowr.com`, `feeds.feedburner.com`, `www.bleepingcomputer.com`, `www.securityweek.com`, `isc.sans.edu`. EPSS: `api.first.org`(AI 요약 때, worker·web). 인프라 AI 분석: `services.nvd.nist.gov`(web, 요청 때만).
 LibreTranslate를 켜면 첫 기동 때 모델 저장소(argos-net.com 등)에서 모델을 받습니다.
 브라우저는 Google Fonts를 불러옵니다(막혀 있으면 시스템 글꼴로 표시).
 

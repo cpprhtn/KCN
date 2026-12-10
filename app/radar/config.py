@@ -70,6 +70,19 @@ SUMMARY_TIMEOUT = _int("SUMMARY_TIMEOUT", 300)
 SUMMARY_CRON = os.environ.get("SUMMARY_CRON", "0 7,12,19 * * *")    # in TZ: 07:00, 12:00, 19:00
 SUMMARY_FRESH_HOURS = _int("SUMMARY_FRESH_HOURS", 3)               # collect first when data is older than this
 
+# Infra AI deep-dive (POST /api/infra/ai): NVD search for Ceph·Linux kernel·virtualization·network CVEs, then the model,
+# synchronously while the request waits. Uses OPENAI_API_KEY / OPENAI_BASE_URL.
+INFRA_AI_ENABLED = _bool("INFRA_AI_ENABLED", True)
+INFRA_AI_MODEL = os.environ.get("INFRA_AI_MODEL", "").strip() or OPENAI_MODEL
+INFRA_AI_MAX_TOKENS = _int("INFRA_AI_MAX_TOKENS", 16000)          # includes reasoning tokens
+INFRA_AI_TIMEOUT = _int("INFRA_AI_TIMEOUT", 300)
+INFRA_AI_MAX_ITEMS = max(10, _int("INFRA_AI_MAX_ITEMS", 120))     # CVEs sent to the model, highest risk first
+INFRA_AI_COOLDOWN_MIN = _int("INFRA_AI_COOLDOWN_MIN", 30)         # same topics+window within this -> stored result
+INFRA_AI_TOKEN = os.environ.get("INFRA_AI_TOKEN", "").strip()     # set = requests need header X-KCN-Token
+NVD_URL = os.environ.get("NVD_URL", "https://services.nvd.nist.gov/rest/json/cves/2.0").strip()
+NVD_API_KEY = os.environ.get("NVD_API_KEY", "").strip()           # optional: 50 instead of 5 requests per 30 s
+NVD_TIMEOUT = _int("NVD_TIMEOUT", 60)
+
 # KISA (boho.or.kr) list pages to read each run (10 posts per page)
 KISA_PAGES = max(1, _int("KISA_PAGES", 3))
 KISA_ENABLED = _bool("KISA_ENABLED", True)

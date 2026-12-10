@@ -99,6 +99,14 @@ CREATE TABLE IF NOT EXISTS summary_history (
     doc           jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS summary_history_at_idx ON summary_history (generated_at DESC);
+-- Infra AI deep-dive results (POST /api/infra/ai). Never pruned.
+CREATE TABLE IF NOT EXISTS infra_ai_history (
+    id            bigserial PRIMARY KEY,
+    generated_at  timestamptz NOT NULL DEFAULT now(),
+    params        jsonb NOT NULL,
+    doc           jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS infra_ai_history_at_idx ON infra_ai_history (generated_at DESC);
 -- Everything the collector has ever stored. cve_store / kisa_notices keep 90 days; these are never pruned.
 CREATE TABLE IF NOT EXISTS cve_history (
     cve_id      text PRIMARY KEY,

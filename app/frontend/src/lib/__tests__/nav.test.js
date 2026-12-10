@@ -4,7 +4,7 @@ import { VIEWS } from "../AppContext.jsx";
 
 describe("left menu", () => {
   it("covers every routable view except search and the CVE page, each in one item", () => {
-    expect(GROUPS).toHaveLength(9);
+    expect(GROUPS).toHaveLength(10);
     const inMenu = GROUPS.flatMap((g) => g.views.map(([v]) => v));
     expect(new Set(inMenu).size).toBe(inMenu.length);
     expect(new Set(inMenu)).toEqual(new Set(VIEWS.filter((v) => v !== "search" && v !== "cve")));
