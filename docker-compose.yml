@@ -10,6 +10,9 @@ x-app-env: &app-env
   OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT-low}
   OPENAI_TEMPERATURE: ${OPENAI_TEMPERATURE:-}
   SUMMARY_MAX_TOKENS: ${SUMMARY_MAX_TOKENS:-8000}
+  # 인프라 AI 분석: worker가 SUMMARY_CRON 시각에 요약 다음으로 실행, web은 결과만 보여 줌
+  INFRA_AI_ENABLED: ${INFRA_AI_ENABLED:-true}
+  INFRA_AI_DAYS: ${INFRA_AI_DAYS:-7}
   EPSS_URL: ${EPSS_URL-https://api.first.org/data/v1/epss}   # AI 요약 입력 CVE의 EPSS 조회 (비우면 끔)
   # 피드 목록: worker는 수집에, web은 /api/rss 탭 구분에 씁니다
   RSS_FEEDS: ${RSS_FEEDS:-knvd-notice|KNVD 보안공지|https://knvd.krcert.or.kr/rss/security/notice;knvd-vuln|KNVD 공개 취약점|https://knvd.krcert.or.kr/rss/security/info}
@@ -62,14 +65,6 @@ services:
     environment:
       <<: *app-env
       SUMMARY_PRIVATE_KEY: ${SUMMARY_PRIVATE_KEY:-}      # 비우면 POST /api/summarize 꺼짐
-      # 인프라 AI 분석 (POST /api/infra/ai): NVD에서 Ceph·커널·가상화·네트워크 CVE를 받아 GPT로 분석
-      INFRA_AI_ENABLED: ${INFRA_AI_ENABLED:-true}
-      INFRA_AI_MODEL: ${INFRA_AI_MODEL:-}                # 비우면 OPENAI_MODEL
-      INFRA_AI_MAX_TOKENS: ${INFRA_AI_MAX_TOKENS:-16000}
-      INFRA_AI_MAX_ITEMS: ${INFRA_AI_MAX_ITEMS:-120}
-      INFRA_AI_COOLDOWN_MIN: ${INFRA_AI_COOLDOWN_MIN:-30}
-      INFRA_AI_TOKEN: ${INFRA_AI_TOKEN:-}                # 넣으면 화면에서 이 토큰을 입력해야 분석 요청 가능
-      NVD_API_KEY: ${NVD_API_KEY:-}                      # 없으면 NVD 요청을 6.5초 간격으로 보냄
     ports:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:${WEB_PORT:-8080}"
     depends_on:
@@ -112,6 +107,11 @@ services:
       SEED_DIR: /seed
       SUMMARY_CRON: ${SUMMARY_CRON:-0 7,12,19 * * *}       # AI 요약: 07:00, 12:00, 19:00
       SUMMARY_FRESH_HOURS: ${SUMMARY_FRESH_HOURS:-3}
+      # 인프라 AI 분석 (Ceph·커널·가상화·네트워크): SUMMARY_CRON 시각에 요약 다음으로 실행
+      INFRA_AI_MODEL: ${INFRA_AI_MODEL:-}                # 비우면 OPENAI_MODEL
+      INFRA_AI_MAX_TOKENS: ${INFRA_AI_MAX_TOKENS:-16000}
+      INFRA_AI_MAX_ITEMS: ${INFRA_AI_MAX_ITEMS:-120}
+      NVD_API_KEY: ${NVD_API_KEY:-}                      # 없으면 NVD 요청을 6.5초 간격으로 보냄
       RSS_ENABLED: ${RSS_ENABLED:-true}
       RSS_INTERVAL_MIN: ${RSS_INTERVAL_MIN:-30}
       INTEL_INTERVAL_MIN: ${INTEL_INTERVAL_MIN:-60}

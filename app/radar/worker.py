@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from croniter import croniter
 from psycopg.types.json import Jsonb
 
-from . import collect, config, db, rss, seed, summary, translate
+from . import collect, config, db, infra_ai, rss, seed, summary, translate
 
 log = logging.getLogger("radar.worker")
 STOP = False
@@ -50,11 +50,24 @@ def data_age_hours():
     return (dt.datetime.now(dt.timezone.utc) - gen).total_seconds() / 3600
 
 
+def ai_enabled():
+    return summary.enabled() or infra_ai.enabled()
+
+
 def summary_once(slot_time):
-    """One ChatGPT briefing for a SUMMARY_CRON slot; collects first if the data is stale."""
-    if not summary.enabled():
-        return
+    """One SUMMARY_CRON slot: the ChatGPT briefing (collects first if the data is stale), then the infra AI deep-dive."""
     slot = slot_time.strftime("%H:%M")
+    if summary.enabled():
+        _briefing(slot)
+    if infra_ai.enabled():
+        try:
+            r = infra_ai.analyze(slot=slot)
+            log.info("인프라 AI 분석(%s): %s", slot, r.get("failed") or r.get("headline") or r)
+        except Exception as e:
+            log.error("인프라 AI 분석 오류: %s", e)
+
+
+def _briefing(slot):
     try:
         age = data_age_hours()
         if age is None or age > config.SUMMARY_FRESH_HOURS:
@@ -149,15 +162,15 @@ def main():
 
     next_translate = dt.datetime.now(tz)
     next_rss = dt.datetime.now(tz) if config.RSS_ENABLED else None
-    next_summary = croniter(config.SUMMARY_CRON, dt.datetime.now(tz)).get_next(dt.datetime) if summary.enabled() else None
+    next_summary = croniter(config.SUMMARY_CRON, dt.datetime.now(tz)).get_next(dt.datetime) if ai_enabled() else None
     if next_summary:
-        log.info("다음 AI 요약: %s (%s)", next_summary.isoformat(), config.SUMMARY_CRON)
+        log.info("다음 AI 요약·인프라 AI 분석: %s (%s)", next_summary.isoformat(), config.SUMMARY_CRON)
     while not STOP:
         now = dt.datetime.now(tz)
         if next_summary is not None and now >= next_summary:
             summary_once(next_summary)
             next_summary = croniter(config.SUMMARY_CRON, dt.datetime.now(tz)).get_next(dt.datetime)
-            log.info("다음 AI 요약: %s", next_summary.isoformat())
+            log.info("다음 AI 요약·인프라 AI 분석: %s", next_summary.isoformat())
             now = dt.datetime.now(tz)
         if next_rss is not None and now >= next_rss:
             if rss_once():

@@ -85,7 +85,7 @@ export default function Infra() {
           <p className="lead">
             {topLayerLead(A)}
           </p>
-          <p className="why">행을 누르면 아래 패치 큐와 방어 체크리스트가 그 계층으로 좁혀집니다. 색이 진할수록 그 열에서 값이 큽니다. 추세는 최근 30일 KEV 등재를 직전 60일의 월평균과 비교합니다.</p>
+          <p className="why">행을 누르면 아래 패치 큐와 방어 체크리스트가 그 계층으로 좁혀집니다. 색이 진할수록 그 열에서 값이 큽니다. 추세는 최근 30일 KEV 등재를 직전 60일의 월평균과 비교합니다. 화면이 좁으면 표를 옆으로 밀어 보세요.</p>
           <LayerMatrix A={A} layer={layer} onPick={pickLayer} />
         </div>
 
@@ -261,28 +261,27 @@ function heat(v, max) {
 
 function LayerMatrix({ A, layer, onPick }) {
   const cols = [
-    ["kev", "실제 악용"], ["kev30", "30일"], ["crit14", "신규 9.0+ 14일"], ["rce", "원격·무인증"],
-    ["sig", "악용 신호"], ["ransomware", "랜섬웨어"], ["p0", "P0"], ["p1", "P1"],
+    ["kev", "실제 악용"], ["kev30", "악용 30일"], ["crit14", "신규 9.0+"], ["rce", "원격 무인증"],
+    ["sig", "악용 신호"], ["ransomware", "랜섬 웨어"], ["p0", "P0"], ["p1", "P1"],
   ];
   const rows = A.layers.filter((l) => l.total);
   const max = Object.fromEntries(cols.map(([k]) => [k, Math.max(0, ...rows.map((r) => r[k]))]));
   if (!rows.length) return <p className="muted small">인프라 제품 항목이 없습니다.</p>;
   return (
     <>
-      <div className="tw">
+      <div className="tw matrix-wrap">
         <table className="matrix">
           <thead>
-            <tr><th>계층</th>{cols.map(([k, l]) => <th key={k} className="n">{l}</th>)}<th className="n">추세</th><th className="n">최고 EPSS</th><th>주요 벤더</th></tr>
+            <tr><th>계층 · 주요 벤더</th>{cols.map(([k, l]) => <th key={k} className="n">{l}</th>)}<th className="n">추세</th><th className="n">최고 EPSS</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} className={layer === r.key ? "sel" : undefined} tabIndex={0} onClick={() => onPick(r.key)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(r.key); } }}>
-                <td>{r.label}</td>
+                <td className="lay"><span>{r.label}</span>{r.vendors.length > 0 && <small title={r.vendors.map((v) => v.label).join(", ")}>{r.vendors.map((v) => v.label).join(", ")}</small>}</td>
                 {cols.map(([k]) => <td key={k} className="n" style={heat(r[k], max[k])}>{r[k] || "·"}</td>)}
                 <td className="n">{trend(r)}</td>
                 <td className="n">{r.maxEpss ? pct(r.maxEpss, 1) + "%" : "·"}</td>
-                <td className="vend">{r.vendors.map((v) => v.label).join(", ")}</td>
               </tr>
             ))}
           </tbody>

@@ -1,4 +1,5 @@
-"""One synchronous analysis: NVD search -> digest -> model -> parse -> infra_ai_history. Called by POST /api/infra/ai."""
+"""One analysis: NVD search -> digest -> model -> parse -> infra_ai_history.
+Run by the worker on SUMMARY_CRON (right after the AI briefing) and by `python -m radar infra-ai`."""
 import datetime as dt
 import threading
 import time
@@ -36,23 +37,11 @@ def _call(prompt):
                            effort=config.OPENAI_REASONING_EFFORT, temperature=config.OPENAI_TEMPERATURE, tries=2)
 
 
-def recent(cur, sel, days, minutes):
-    """The last result for the same topics and window, if it is newer than `minutes`."""
-    cur.execute("""SELECT id, generated_at, doc FROM infra_ai_history
-                   WHERE params = %s AND generated_at > now() - make_interval(mins => %s)
-                   ORDER BY generated_at DESC LIMIT 1""", (Jsonb({"topics": sel, "days": days}), minutes))
-    r = cur.fetchone()
-    return dict(r[2], id=r[0], at=r[1].isoformat(timespec="seconds"), cached=True) if r else None
 
-
-def analyze(topics=None, days=7):
-    """Returns the stored doc, {"busy": True} when another analysis is running, or {"failed": "..."}."""
-    sel, days = normalize(topics, days)
-    with db.connect(autocommit=True) as c:
-        with c.cursor() as cur:
-            hit = recent(cur, sel, days, config.INFRA_AI_COOLDOWN_MIN) if config.INFRA_AI_COOLDOWN_MIN > 0 else None
-    if hit:
-        return hit
+def analyze(topics=None, days=None, slot=""):
+    """Returns the stored doc, {"busy": True} when another analysis is running, or {"failed": "..."}.
+    Topics default to all of them, days to INFRA_AI_DAYS."""
+    sel, days = normalize(topics, config.INFRA_AI_DAYS if days is None else days)
     if not _lock.acquire(blocking=False):
         return {"busy": True}
     t0 = time.monotonic()
@@ -62,7 +51,7 @@ def analyze(topics=None, days=7):
         fetched, nvd_errors, start = nvd.fetch_all(queries_for(sel), days, end)
         prompt, allowed, stats, items = build(fetched, sel, days, start, end)
         base = {"generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "model": config.INFRA_AI_MODEL,
-                "params": {"topics": sel, "days": days}, "stats": stats, "items": items, "nvdErrors": nvd_errors}
+                "params": {"topics": sel, "days": days}, "slot": slot, "stats": stats, "items": items, "nvdErrors": nvd_errors}
         if not prompt:
             doc = dict(base, headline=f"최근 {days}일 선택한 주제에서 새로 공개된 CVE가 없습니다.", overview="", topics=[],
                        actions=[], checks=[], kernelPlan="", quiet=True)
@@ -80,7 +69,7 @@ def analyze(topics=None, days=7):
                             (Jsonb({"topics": sel, "days": days}), Jsonb(doc))).fetchone()
         db.run_finish(rid, "ok", {"topics": sel, "days": days, "cves": stats["total"], "sent": stats["sent"], "sec": doc["elapsedSec"]})
         log.info("인프라 AI 분석 저장 (%s, %d일, CVE %d건, %.0f초)", ",".join(sel), days, stats["total"], doc["elapsedSec"])
-        return dict(doc, id=row[0], at=row[1].isoformat(timespec="seconds"), cached=False)
+        return dict(doc, id=row[0], at=row[1].isoformat(timespec="seconds"))
     except Exception as e:
         log.error("인프라 AI 분석 실패: %s", e)
         db.run_finish(rid, "failed", error=str(e)[:2000])
@@ -91,9 +80,10 @@ def analyze(topics=None, days=7):
 
 def history(cur, limit=20):
     """Past analyses without their item lists, newest first."""
-    cur.execute("""SELECT id, generated_at, doc->'params', doc->>'headline', doc->'stats'->'total'
+    cur.execute("""SELECT id, generated_at, doc->'params', doc->>'headline', doc->'stats'->'total', doc->>'slot'
                    FROM infra_ai_history ORDER BY generated_at DESC LIMIT %s""", (limit,))
-    return [{"id": i, "at": at.isoformat(timespec="seconds"), "params": p, "headline": h, "total": n} for i, at, p, h, n in cur.fetchall()]
+    return [{"id": i, "at": at.isoformat(timespec="seconds"), "params": p, "headline": h, "total": n, "slot": sl or ""}
+            for i, at, p, h, n, sl in cur.fetchall()]
 
 
 def get(cur, rid=None):

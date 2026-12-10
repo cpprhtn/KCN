@@ -46,6 +46,10 @@ def main(argv=None):
     p = sub.add_parser("summarize", help="ChatGPT로 오늘의 요약 생성")
     p.add_argument("--force", action="store_true")
     p.add_argument("--dry-run", action="store_true", help="모델에 보낼 입력만 출력")
+    p = sub.add_parser("infra-ai", help="Ceph·커널·가상화·네트워크 CVE를 NVD에서 받아 지금 AI 분석")
+    p.add_argument("--days", type=int, help="기간(3·7·14·30일, 기본 INFRA_AI_DAYS)")
+    p.add_argument("--topics", help="쉼표로 구분: ceph,kernel,virt,network (기본 전부)")
+    p.add_argument("--dry-run", action="store_true", help="NVD만 검색하고 모델에 보낼 입력을 출력")
     sub.add_parser("rss", help="RSS 피드(RSS_FEEDS·INTEL_FEEDS)를 지금 한 번 읽기")
     sub.add_parser("status")
     sub.add_parser("keygen", help="SUMMARY_PRIVATE_KEY용 Ed25519 키 쌍 만들기")
@@ -111,6 +115,19 @@ def main(argv=None):
             print(prompt or "(입력할 항목 없음)"); print(counts)
         else:
             print(json.dumps(summary.run(force=a.force), ensure_ascii=False))
+    elif a.cmd == "infra-ai":
+        from . import config, infra_ai
+        topics = [t.strip() for t in a.topics.split(",")] if a.topics else None
+        if a.dry_run:
+            from .infra_ai import digest, nvd
+            from .infra_ai.common import today
+            sel, days = infra_ai.normalize(topics, a.days or config.INFRA_AI_DAYS)
+            fetched, errors, start = nvd.fetch_all(infra_ai.queries_for(sel), days, today())
+            prompt, _, stats, _ = digest.build(fetched, sel, days, start, today())
+            print(prompt or "(입력할 항목 없음)"); print(json.dumps(stats, ensure_ascii=False)); errors and print("NVD 실패:", errors)
+        else:
+            r = infra_ai.analyze(topics, a.days)
+            print(json.dumps({k: r.get(k) for k in ("id", "headline", "failed", "busy", "elapsedSec", "stats")}, ensure_ascii=False))
     elif a.cmd == "rss":
         from . import rss
         print(json.dumps(rss.run(force=True), ensure_ascii=False))

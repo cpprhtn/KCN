@@ -81,22 +81,21 @@ KCN_API=http://localhost:8080 npm run dev     # http://localhost:5173
 
 ### 인프라 AI 심층 분석 (Ceph·리눅스 커널·가상화·네트워크)
 
-인프라 분석 화면의 **AI 심층 분석** 카드에서 주제(Ceph·커널·가상화·네트워크)와 기간(3·7·14·30일)을 고르고 **AI 분석 요청**을 누르면, web 컨테이너가 그 요청 안에서 차례로(동기) 처리하고 결과를 바로 돌려줍니다(보통 1~3분).
+worker가 **AI 요약과 같은 시각**(`SUMMARY_CRON`, 기본 7·12·19시)에 요약을 쓴 다음 이어서 실행합니다. 결과는 인프라 분석 화면의 **AI 심층 분석** 카드에 나오고, 지난 분석도 골라 볼 수 있습니다. 화면에는 요청 버튼이 없습니다(비용이 드는 호출은 예약 시각에만).
 
-1. **NVD CVE API 2.0**에서 키워드로 해당 기간 공개 CVE를 받습니다: `Linux kernel`(항상), `ceph`, `QEMU`·`libvirt`·`Xen`, `Open vSwitch`·`FRRouting`.
+1. **NVD CVE API 2.0**에서 최근 `INFRA_AI_DAYS`(7)일 공개된 CVE를 키워드로 받습니다: `Linux kernel`, `ceph`, `QEMU`·`libvirt`·`Xen`, `Open vSwitch`·`FRRouting`.
 2. 커널 CVE는 패치 제목의 서브시스템으로 주제를 붙입니다: `net`·`netfilter`·`tcp`·`bridge`·NIC 드라이버 → 네트워크, `KVM`·`virtio`·`vhost`·`vfio`·`xen` → 가상화, `ceph`·`libceph`·`rbd` → Ceph.
 3. FIRST EPSS를 붙이고 KEV·EPSS·원격 무인증·CVSS 순으로 정렬해 상위 `INFRA_AI_MAX_ITEMS`(120)건을 GPT에 보냅니다.
 4. GPT가 주제별 위험도, CVE별 영향·조치·우선순위(P0~P3), 지금 할 조치, 오늘 점검할 것, 커널 업데이트 전략을 JSON으로 씁니다. 입력에 없는 CVE 번호는 서버가 지웁니다.
-5. 결과는 `infra_ai_history`에 쌓이고 화면에서 지난 분석을 고를 수 있습니다. 오늘 받은 분석의 점검 항목은 **오늘 점검할 것**에 "AI 제안"으로 들어갑니다.
+5. 결과는 `infra_ai_history`에 쌓입니다(`GET /api/infra/ai`). 오늘 나온 분석의 점검 항목은 **오늘 점검할 것**에 "AI 제안"으로 들어갑니다.
 
-- 키: 요약과 같은 `OPENAI_API_KEY`·`OPENAI_BASE_URL`을 씁니다. 모델만 바꾸려면 `INFRA_AI_MODEL`.
-- NVD API 키(`NVD_API_KEY`)가 없으면 NVD 제한(30초에 5회) 때문에 요청을 6.5초 간격으로 보내 검색에만 40초쯤 걸립니다. 키를 넣으면 몇 초로 줄어듭니다.
-- 비용 보호: 같은 주제·기간을 `INFRA_AI_COOLDOWN_MIN`(30분) 안에 다시 요청하면 저장된 결과를 돌려주고, 동시에 하나만 실행합니다(나머지는 409). 외부에 열린 서버라면 `INFRA_AI_TOKEN`을 넣으세요. 화면에 토큰 입력 칸이 생기고, `X-KCN-Token` 헤더가 맞아야 실행됩니다.
+- 키: 요약과 같은 `OPENAI_API_KEY`·`OPENAI_BASE_URL`. 모델만 바꾸려면 `INFRA_AI_MODEL`. 끄려면 `INFRA_AI_ENABLED=false`.
+- `NVD_API_KEY`(무료)가 없으면 NVD 제한(30초에 5회) 때문에 검색에 40초쯤 더 걸립니다. worker 안에서 도는 일이라 화면에는 영향이 없습니다.
 
 ```bash
-curl -s -X POST localhost:8080/api/infra/ai -H 'Content-Type: application/json' \
-  -d '{"topics":["kernel","network"],"days":7}' | jq '{headline, actions}'
-curl -s "localhost:8080/api/infra/ai" | jq '.history[] | {id, at, headline}'
+docker compose exec worker python -m radar infra-ai                  # 지금 바로 한 번 (기록에 "수동"으로 남음)
+docker compose exec worker python -m radar infra-ai --dry-run        # NVD만 검색해 GPT에 보낼 입력 확인
+docker compose exec worker python -m radar infra-ai --topics kernel,network --days 14
 ```
 
 ## KNVD RSS (보안공지·공개 취약점)
@@ -292,7 +291,7 @@ radar.example.com {
 ## 나가는 네트워크
 
 worker가 접속하는 곳: `raw.githubusercontent.com`, `github.com`(cvelistV5 릴리스 zip, advisory-database·malicious-packages git), `www.boho.or.kr`, `knvd.krcert.or.kr`(RSS), OpenAI API(`api.openai.com`: 번역·요약, web 컨테이너도 `POST /api/summarize` 때 접속).
-해외 소식 RSS: `www.cisa.gov`, `cert.europa.eu`, `jvn.jp`, `api.msrc.microsoft.com`, `sec.cloudapps.cisco.com`, `filestore.fortinet.com`, `security.paloaltonetworks.com`, `www.zerodayinitiative.com`, `www.exploit-db.com`, `labs.watchtowr.com`, `feeds.feedburner.com`, `www.bleepingcomputer.com`, `www.securityweek.com`, `isc.sans.edu`. EPSS: `api.first.org`(AI 요약 때, worker·web). 인프라 AI 분석: `services.nvd.nist.gov`(web, 요청 때만).
+해외 소식 RSS: `www.cisa.gov`, `cert.europa.eu`, `jvn.jp`, `api.msrc.microsoft.com`, `sec.cloudapps.cisco.com`, `filestore.fortinet.com`, `security.paloaltonetworks.com`, `www.zerodayinitiative.com`, `www.exploit-db.com`, `labs.watchtowr.com`, `feeds.feedburner.com`, `www.bleepingcomputer.com`, `www.securityweek.com`, `isc.sans.edu`. EPSS: `api.first.org`(AI 요약 때, worker·web). 인프라 AI 분석: `services.nvd.nist.gov`(worker, AI 요약 시각에).
 LibreTranslate를 켜면 첫 기동 때 모델 저장소(argos-net.com 등)에서 모델을 받습니다.
 브라우저는 Google Fonts를 불러옵니다(막혀 있으면 시스템 글꼴로 표시).
 

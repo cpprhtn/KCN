@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS summary_history (
     doc           jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS summary_history_at_idx ON summary_history (generated_at DESC);
--- Infra AI deep-dive results (POST /api/infra/ai). Never pruned.
+-- Infra AI deep-dive results (worker, SUMMARY_CRON). Never pruned.
 CREATE TABLE IF NOT EXISTS infra_ai_history (
     id            bigserial PRIMARY KEY,
     generated_at  timestamptz NOT NULL DEFAULT now(),
